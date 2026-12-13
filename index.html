@@ -3,7 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Ai Giỏi Hơn Thành</title>
+  <title>Đấu Trường Tri Thức 4 Người - Firebase Realtime</title>
+  <!-- Firebase App & Realtime Database SDK -->
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
   <style>
     :root {
       --bg: #0b1120;
@@ -133,7 +136,7 @@
       height: 100%;
       width: 100%;
       background: var(--success);
-      transition: width 0.25s linear;
+      transition: width 0.2s linear;
     }
     .question-title {
       font-size: 1.2rem;
@@ -240,11 +243,11 @@
   <div class="main-frame">
     <!-- 1. THANH KẾT NỐI & QUẢN LÝ PHÒNG -->
     <div class="top-bar">
-      <div class="brand">⚡ Đấu Trường Tri Thức v7 (Cloud Online)</div>
+      <div class="brand">⚡ Đấu Trường Tri Thức v8 (Firebase Realtime)</div>
       <div class="room-actions" id="connect-controls">
         <input type="text" id="my-name" placeholder="Tên của bạn..." style="width:130px;" maxlength="14" />
         <button class="btn-blue" id="btn-create" onclick="initHost()">Tạo Phòng</button>
-        <input type="text" id="join-code" placeholder="Mã phòng..." style="width:190px;" />
+        <input type="text" id="join-code" placeholder="Mã phòng..." style="width:125px;" />
         <button class="btn-green" id="btn-join" onclick="initGuest()">Vào Phòng</button>
       </div>
       <div class="room-actions" id="room-info-bar" style="display:none;">
@@ -285,7 +288,7 @@
       <div class="timer-track"><div class="timer-fill" id="timer-fill"></div></div>
 
       <div class="question-title" id="lbl-question">
-        Bấm "Tạo Phòng" (hoặc dán Mã phòng bạn bè gửi) rồi chọn chủ đề ở trên. Khi đủ người, Chủ phòng bấm "Bắt Đầu (30 Câu)" để cả 4 cùng thi!
+        Bấm "Tạo Phòng" (hoặc nhập Mã phòng bạn bè gửi) rồi chọn chủ đề ở trên. Khi đủ người, Chủ phòng bấm "Bắt Đầu (30 Câu)" để cả 4 cùng thi!
       </div>
 
       <div class="answers-grid" id="answers-grid">
@@ -305,6 +308,12 @@
   </div>
 
 <script>
+// ==================== CẤU HÌNH FIREBASE REALTIME DATABASE ====================
+firebase.initializeApp({
+  databaseURL: "https://my-game-3700b-default-rtdb.asia-southeast1.firebasedatabase.app"
+});
+const db = firebase.database();
+
 // ==================== KHO DỮ LIỆU CÂU HỎI ĐA LĨNH VỰC ====================
 const QUESTION_BANK = [
   { cat: "Bóng đá", q: "Đội tuyển quốc gia nào vô địch FIFA World Cup nhiều lần nhất lịch sử?", opts: ["Đức", "Brazil", "Argentina", "Ý"], a: 1, exp: "Brazil giữ kỷ lục với 5 lần vô địch World Cup." },
@@ -345,22 +354,19 @@ const QUESTION_BANK = [
   { cat: "Khoa học", q: "Loài động vật nào chạy nhanh nhất trên cạn?", opts: ["Sư tử", "Báo săn (Cheetah)", "Linh dương", "Ngựa vằn"], a: 1, exp: "Báo săn có thể đạt tốc độ 110–120 km/h." }
 ];
 
-// ==================== ĐỒNG BỘ QUA HTTPS CLOUD (JSONBLOB API - CỔNG 443 CHUẨN) ====================
-// Hoạt động trên 100% thiết bị (4G/5G/Wi-Fi trường học/mọi quốc gia) vì chỉ dùng fetch() HTTPS thông thường
-const CLOUD_API = "https://jsonblob.com/api/jsonBlob";
-
-let roomId = null;
+// ==================== QUẢN LÝ TRẠNG THÁI PHÒNG ====================
+let roomRef = null;
+let roomCode = null;
 let isHost = false;
 let myId = "U-" + Math.random().toString(36).substring(2, 9);
-let pollInterval = null;
 let timerLoop = null;
-let isSyncing = false;
+let revealTimeout = null;
+let autoEndTimeout = null;
 
 function defaultState() {
   return {
-    deleted: false,
     sharedTopic: "Tất cả chủ đề",
-    players: [], // [{ id, name, score, pick }]
+    players: [],
     questions: [],
     qIndex: 0,
     roundStartTime: 0,
@@ -375,8 +381,8 @@ window.addEventListener("DOMContentLoaded", () => {
   const urlParams = new URLSearchParams(window.location.search);
   const r = urlParams.get("room");
   if (r) {
-    document.getElementById("join-code").value = r.trim();
-    setStatus("💡 Đã nhận diện mã phòng từ link! Hãy nhập tên rồi bấm 'Vào Phòng'.");
+    document.getElementById("join-code").value = r.trim().toUpperCase();
+    setStatus("💡 Đã nhận diện mã phòng từ link mời! Hãy nhập tên của bạn rồi bấm 'Vào Phòng'.");
   }
   renderPlayersRow();
 });
@@ -384,79 +390,82 @@ window.addEventListener("DOMContentLoaded", () => {
 // ==================== TẠO PHÒNG (HOST) ====================
 async function initHost() {
   const name = document.getElementById("my-name").value.trim() || "Chủ phòng";
+  const code = "Q4-" + Math.random().toString(36).substring(2, 6).toUpperCase();
+
   document.getElementById("btn-create").disabled = true;
   document.getElementById("btn-join").disabled = true;
-  setStatus("⏳ Đang khởi tạo phòng trên máy chủ HTTPS...");
+  setStatus("⏳ Đang tạo phòng trên Firebase...");
 
   const initialState = defaultState();
   initialState.players = [{ id: myId, name, score: 0, pick: null }];
 
   try {
-    const res = await fetch(CLOUD_API, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "Accept": "application/json"
-      },
-      body: JSON.stringify(initialState)
-    });
+    const ref = db.ref("rooms/" + code);
+    await ref.set(initialState);
 
-    if (!res.ok) throw new Error("HTTP " + res.status);
-
-    // Lấy ID phòng từ header Location hoặc x-jsonblob
-    const locationHeader = res.headers.get("Location") || res.headers.get("x-jsonblob") || "";
-    const blobId = locationHeader.split("/").pop().trim();
-    if (!blobId) throw new Error("Không lấy được mã phòng");
-
-    roomId = blobId;
+    roomRef = ref;
+    roomCode = code;
     isHost = true;
     state = initialState;
 
     enterRoomUI(true);
-    setStatus(`✅ Phòng đã mở thành công! Gửi link mời cho 3 người bạn cùng vào.`);
-    startCloudLoop();
+    setStatus(`✅ Phòng ${code} đã mở thành công! Gửi mã hoặc link mời cho 3 bạn cùng vào.`);
+    attachRealtimeListener();
   } catch (err) {
     document.getElementById("btn-create").disabled = false;
     document.getElementById("btn-join").disabled = false;
-    setStatus("❌ Lỗi tạo phòng (" + err.message + "). Hãy thử bấm Tạo Phòng lại!");
+    setStatus("❌ Lỗi kết nối Firebase: " + err.message);
   }
 }
 
 // ==================== VÀO PHÒNG (GUEST) ====================
 async function initGuest() {
   const name = document.getElementById("my-name").value.trim() || ("Bạn " + Math.floor(Math.random()*90+10));
-  const code = document.getElementById("join-code").value.trim();
-  if (!code) return setStatus("⚠️ Hãy dán Mã phòng của bạn bè!");
+  const code = document.getElementById("join-code").value.trim().toUpperCase();
+  if (!code) return setStatus("⚠️ Hãy nhập Mã phòng của bạn bè!");
 
   document.getElementById("btn-create").disabled = true;
   document.getElementById("btn-join").disabled = true;
-  setStatus("⏳ Đang kết nối tới phòng...");
+  setStatus(`⏳ Đang kết nối tới phòng ${code}...`);
 
   try {
-    const cloudData = await fetchRoomData(code);
-    if (!cloudData || cloudData.deleted) {
-      throw new Error("Phòng không tồn tại hoặc đã bị Chủ phòng xóa!");
+    const ref = db.ref("rooms/" + code);
+    const snap = await ref.once("value");
+    if (!snap.exists()) {
+      throw new Error(`Phòng ${code} không tồn tại hoặc đã bị Chủ phòng xóa!`);
     }
 
-    // Kiểm tra xem tên mình đã có chưa (nếu F5 vào lại) hoặc phòng đã đủ 4 người chưa
-    const existingByName = cloudData.players.find(p => p.name.toLowerCase() === name.toLowerCase());
-    if (existingByName) {
-      myId = existingByName.id;
-    } else {
-      if (cloudData.players.length >= 4) {
-        throw new Error("Phòng đã đủ tối đa 4 người!");
+    let joinError = null;
+    await ref.transaction((currentData) => {
+      if (!currentData) return currentData;
+      const players = currentData.players || [];
+
+      // Nếu trùng tên (F5 vào lại) thì nhận lại slot cũ
+      const existing = players.find(p => p.name.toLowerCase() === name.toLowerCase());
+      if (existing) {
+        myId = existing.id;
+        return currentData;
       }
-      cloudData.players.push({ id: myId, name, score: 0, pick: null });
-      await pushRoomData(code, cloudData);
-    }
 
-    roomId = code;
+      if (players.length >= 4) {
+        joinError = "Phòng đã đủ tối đa 4 người!";
+        return; // Hủy transaction
+      }
+
+      players.push({ id: myId, name, score: 0, pick: null });
+      currentData.players = players;
+      return currentData;
+    });
+
+    if (joinError) throw new Error(joinError);
+
+    roomRef = ref;
+    roomCode = code;
     isHost = false;
-    state = cloudData;
 
     enterRoomUI(false);
-    setStatus(`✅ Đã vào phòng thành công! (${state.players.length}/4 người)`);
-    startCloudLoop();
+    setStatus(`✅ Đã vào phòng ${code} thành công! Bất kỳ ai cũng có thể chọn chủ đề ở trên.`);
+    attachRealtimeListener();
   } catch (err) {
     document.getElementById("btn-create").disabled = false;
     document.getElementById("btn-join").disabled = false;
@@ -469,154 +478,139 @@ function enterRoomUI(asHost) {
   document.getElementById("btn-join").disabled = false;
   document.getElementById("connect-controls").style.display = "none";
   document.getElementById("room-info-bar").style.display = "flex";
-  document.getElementById("lbl-room-id").innerText = roomId;
+  document.getElementById("lbl-room-id").innerText = roomCode;
   document.getElementById("btn-start").style.display = asHost ? "inline-block" : "none";
   document.getElementById("btn-delete-room").style.display = asHost ? "inline-block" : "none";
   document.getElementById("btn-leave-room").style.display = asHost ? "none" : "inline-block";
-  renderUI();
 }
 
-// ==================== ĐỒNG BỘ ĐÁM MÂY MỖI 1 GIÂY ====================
-async function fetchRoomData(id) {
-  const res = await fetch(`${CLOUD_API}/${encodeURIComponent(id)}`, {
-    method: "GET",
-    headers: { "Accept": "application/json" },
-    cache: "no-store"
-  });
-  if (!res.ok) return null;
-  return await res.json();
-}
+// ==================== LẮNG NGHE REALTIME TỨC THÌ TỪ FIREBASE ====================
+function attachRealtimeListener() {
+  if (!roomRef) return;
+  roomRef.off();
 
-async function pushRoomData(id, dataObj) {
-  if (!id) return;
-  await fetch(`${CLOUD_API}/${encodeURIComponent(id)}`, {
-    method: "PUT",
-    headers: {
-      "Content-Type": "application/json",
-      "Accept": "application/json"
-    },
-    body: JSON.stringify(dataObj)
-  });
-}
+  roomRef.on("value", (snapshot) => {
+    const data = snapshot.val();
 
-function startCloudLoop() {
-  clearInterval(pollInterval);
-  pollInterval = setInterval(async () => {
-    if (!roomId || isSyncing) return;
-    isSyncing = true;
-    try {
-      const latest = await fetchRoomData(roomId);
-      if (!latest) { isSyncing = false; return; }
-
-      if (latest.deleted) {
-        if (!isHost) {
-          alert("Chủ phòng đã giải tán và xóa phòng!");
-          resetToHome("🗑️ Phòng đã bị xóa bởi Chủ phòng.");
-        }
-        isSyncing = false;
-        return;
+    // Nếu phòng bị xóa trên Firebase
+    if (!data) {
+      if (!isHost) {
+        alert("Chủ phòng đã giải tán và xóa phòng!");
       }
-
-      // Kiểm tra nếu Guest bị Chủ phòng kick khỏi mảng players
-      if (!isHost && !latest.players.some(p => p.id === myId)) {
-        alert("Chủ phòng đã mời bạn ra khỏi phòng!");
-        resetToHome("🚫 Bạn đã bị mời ra khỏi phòng.");
-        isSyncing = false;
-        return;
-      }
-
-      // Nếu là Host: kiểm tra xem tất cả người chơi đã chọn đáp án chưa để kết thúc sớm câu hỏi
-      if (isHost && latest.phase === "PLAYING") {
-        const allPicked = latest.players.length > 0 && latest.players.every(p => p.pick !== null);
-        const elapsed = (Date.now() - latest.roundStartTime) / 1000;
-        if (allPicked || elapsed >= 10.2) {
-          await revealRound(latest);
-          isSyncing = false;
-          return;
-        }
-      }
-
-      state = latest;
-      renderUI();
-    } catch (e) {
-      console.warn("Sync retry:", e);
+      resetToHome("🗑️ Phòng đã bị xóa.");
+      return;
     }
-    isSyncing = false;
-  }, 1000);
 
-  // Vòng lặp mượt 200ms để cập nhật thanh thời gian 10.0s trên màn hình
+    const players = data.players || [];
+
+    // Nếu Guest bị Chủ phòng kick khỏi danh sách
+    if (!isHost && !players.some(p => p.id === myId)) {
+      alert("Chủ phòng đã mời bạn ra khỏi phòng!");
+      resetToHome("🚫 Bạn đã bị mời ra khỏi phòng.");
+      return;
+    }
+
+    state = {
+      sharedTopic: data.sharedTopic || "Tất cả chủ đề",
+      players: players,
+      questions: data.questions || [],
+      qIndex: data.qIndex || 0,
+      roundStartTime: data.roundStartTime || 0,
+      phase: data.phase || "IDLE",
+      explainText: data.explainText || ""
+    };
+
+    // Chủ phòng tự động chấm điểm khi tất cả mọi người đã chọn xong đáp án
+    if (isHost && state.phase === "PLAYING" && state.players.length > 0) {
+      const allPicked = state.players.every(p => p.pick !== null && p.pick !== undefined);
+      if (allPicked) {
+        clearTimeout(autoEndTimeout);
+        revealRound();
+      }
+    }
+
+    renderUI();
+  });
+
+  // Cập nhật thanh đếm ngược 10.0s mượt mà trên màn hình
   clearInterval(timerLoop);
   timerLoop = setInterval(() => {
     if (state.phase === "PLAYING") {
       renderTimerOnly();
     }
-  }, 200);
+  }, 150);
 }
 
 // ==================== QUYỀN CHỦ PHÒNG: ĐỔI TÊN, KICK, XÓA PHÒNG ====================
 async function hostRenamePlayer(targetId) {
-  if (!isHost || !roomId) return;
-  const latest = await fetchRoomData(roomId);
-  if (!latest) return;
-
-  const target = latest.players.find(p => p.id === targetId);
+  if (!isHost || !roomRef) return;
+  const target = state.players.find(p => p.id === targetId);
   if (!target) return;
 
   const newName = prompt(`Nhập tên mới cho "${target.name}":`, target.name);
   if (newName && newName.trim()) {
-    target.name = newName.trim().substring(0, 14);
-    state = latest;
-    renderUI();
-    await pushRoomData(roomId, latest);
-    setStatus(`✏️ Đã đổi tên thành "${target.name}".`);
+    const cleanName = newName.trim().substring(0, 14);
+    await roomRef.transaction((data) => {
+      if (!data || !data.players) return data;
+      const p = data.players.find(x => x.id === targetId);
+      if (p) p.name = cleanName;
+      return data;
+    });
+    setStatus(`✏️ Đã đổi tên thành "${cleanName}".`);
   }
 }
 
 async function hostKickPlayer(targetId) {
-  if (!isHost || !roomId || targetId === myId) return;
-  const latest = await fetchRoomData(roomId);
-  if (!latest) return;
-
-  const target = latest.players.find(p => p.id === targetId);
+  if (!isHost || !roomRef || targetId === myId) return;
+  const target = state.players.find(p => p.id === targetId);
   if (!target) return;
 
   if (!confirm(`Bạn có chắc muốn kick "${target.name}" khỏi phòng?`)) return;
 
-  latest.players = latest.players.filter(p => p.id !== targetId);
-  state = latest;
-  renderUI();
-  await pushRoomData(roomId, latest);
+  await roomRef.transaction((data) => {
+    if (!data || !data.players) return data;
+    data.players = data.players.filter(x => x.id !== targetId);
+    return data;
+  });
   setStatus(`🚫 Đã mời "${target.name}" ra khỏi phòng.`);
 }
 
 async function deleteRoom() {
-  if (!isHost || !roomId) return;
+  if (!isHost || !roomRef) return;
   if (!confirm("Bạn có chắc muốn xóa phòng này và quay lại trang chính?")) return;
 
-  state.deleted = true;
-  try { await pushRoomData(roomId, state); } catch(e) {}
+  const refToRemove = roomRef;
   resetToHome("🗑️ Đã xóa phòng và quay lại trang chính.");
+  await refToRemove.remove();
 }
 
 async function leaveRoom() {
   if (isHost) return deleteRoom();
-  if (roomId) {
-    try {
-      const latest = await fetchRoomData(roomId);
-      if (latest && !latest.deleted) {
-        latest.players = latest.players.filter(p => p.id !== myId);
-        await pushRoomData(roomId, latest);
-      }
-    } catch(e) {}
+  if (roomRef) {
+    const ref = roomRef;
+    const leavingId = myId;
+    resetToHome("🚪 Bạn đã rời khỏi phòng.");
+    await ref.transaction((data) => {
+      if (!data || !data.players) return data;
+      data.players = data.players.filter(x => x.id !== leavingId);
+      return data;
+    });
+  } else {
+    resetToHome("🚪 Bạn đã rời khỏi phòng.");
   }
-  resetToHome("🚪 Bạn đã rời khỏi phòng.");
 }
 
 function resetToHome(statusMsg = "") {
-  clearInterval(pollInterval);
   clearInterval(timerLoop);
+  clearTimeout(revealTimeout);
+  clearTimeout(autoEndTimeout);
+  if (roomRef) {
+    roomRef.off();
+    roomRef = null;
+  }
+
   isHost = false;
-  roomId = null;
+  roomCode = null;
   state = defaultState();
 
   if (window.history.replaceState) {
@@ -633,7 +627,7 @@ function resetToHome(statusMsg = "") {
   document.getElementById("lbl-timer").style.color = "#fbbf24";
   document.getElementById("timer-fill").style.width = "100%";
   document.getElementById("timer-fill").style.background = "#10b981";
-  document.getElementById("lbl-question").innerText = 'Bấm "Tạo Phòng" (hoặc dán Mã phòng bạn bè gửi) rồi chọn chủ đề ở trên. Khi đủ người, Chủ phòng bấm "Bắt Đầu (30 Câu)" để cả 4 cùng thi!';
+  document.getElementById("lbl-question").innerText = 'Bấm "Tạo Phòng" (hoặc nhập Mã phòng bạn bè gửi) rồi chọn chủ đề ở trên. Khi đủ người, Chủ phòng bấm "Bắt Đầu (30 Câu)" để cả 4 cùng thi!';
   document.getElementById("explain-banner").style.display = "none";
   document.getElementById("answers-grid").innerHTML = `
     <button class="ans-btn" disabled><span class="ans-tag">A</span><span>Đáp án A</span></button>
@@ -647,24 +641,19 @@ function resetToHome(statusMsg = "") {
 }
 
 function copyLink() {
-  const link = `${location.origin}${location.pathname}?room=${encodeURIComponent(roomId)}`;
+  const link = `${location.origin}${location.pathname}?room=${encodeURIComponent(roomCode)}`;
   navigator.clipboard.writeText(link).then(() => setStatus("🔗 Đã copy link mời! Gửi cho bạn bè để vào phòng ngay."));
 }
 
 // ==================== CHỌN ĐỀ CHUNG ====================
 async function chooseTopic(topicName) {
   if (state.phase === "PLAYING") return;
-  state.sharedTopic = topicName;
-  renderUI();
-
-  if (roomId) {
-    const latest = await fetchRoomData(roomId);
-    if (latest && latest.phase !== "PLAYING") {
-      latest.sharedTopic = topicName;
-      state = latest;
-      await pushRoomData(roomId, latest);
-    }
+  if (!roomRef) {
+    state.sharedTopic = topicName;
+    renderUI();
+    return;
   }
+  await roomRef.update({ sharedTopic: topicName });
 }
 
 function searchTopic() {
@@ -676,11 +665,9 @@ function searchTopic() {
 
 // ==================== BẮT ĐẦU TRẬN ĐẤU 30 CÂU ====================
 async function startMatch() {
-  if (!isHost || !roomId) return;
-  const latest = await fetchRoomData(roomId);
-  if (!latest) return;
+  if (!isHost || !roomRef) return;
+  const topic = state.sharedTopic.toLowerCase();
 
-  const topic = latest.sharedTopic.toLowerCase();
   let filtered = [];
   if (topic === "tất cả chủ đề") {
     filtered = [...QUESTION_BANK].sort(() => Math.random() - 0.5);
@@ -699,70 +686,82 @@ async function startMatch() {
     deck.push(filtered[i % filtered.length]);
   }
 
-  latest.questions = deck;
-  latest.qIndex = 0;
-  latest.players.forEach(p => { p.score = 0; p.pick = null; });
-  latest.phase = "PLAYING";
-  latest.roundStartTime = Date.now();
-  latest.explainText = "";
+  const resetPlayers = state.players.map(p => ({ ...p, score: 0, pick: null }));
 
-  state = latest;
-  renderUI();
-  await pushRoomData(roomId, latest);
+  await roomRef.update({
+    questions: deck,
+    qIndex: 0,
+    players: resetPlayers,
+    phase: "PLAYING",
+    roundStartTime: Date.now(),
+    explainText: ""
+  });
+
+  scheduleRoundTimeout();
 }
 
-async function revealRound(latestData) {
-  if (latestData.phase !== "PLAYING") return;
-  latestData.phase = "REVEAL";
-  const cur = latestData.questions[latestData.qIndex];
-
-  latestData.players.forEach(p => {
-    if (p.pick === cur.a) p.score += 10;
-  });
-  latestData.explainText = `✅ Đáp án đúng: ${["A","B","C","D"][cur.a]}. ${cur.opts[cur.a]} — ${cur.exp}`;
-
-  state = latestData;
-  renderUI();
-  await pushRoomData(roomId, latestData);
-
-  setTimeout(async () => {
-    if (!isHost || !roomId) return;
-    const nextData = await fetchRoomData(roomId);
-    if (!nextData || nextData.deleted) return;
-
-    nextData.qIndex++;
-    if (nextData.qIndex >= 30) {
-      nextData.phase = "END";
-    } else {
-      nextData.phase = "PLAYING";
-      nextData.roundStartTime = Date.now();
-      nextData.explainText = "";
-      nextData.players.forEach(p => p.pick = null);
+function scheduleRoundTimeout() {
+  clearTimeout(autoEndTimeout);
+  autoEndTimeout = setTimeout(() => {
+    if (isHost && state.phase === "PLAYING") {
+      revealRound();
     }
-    state = nextData;
-    renderUI();
-    await pushRoomData(roomId, nextData);
+  }, 10100);
+}
+
+let isRevealing = false;
+async function revealRound() {
+  if (!isHost || !roomRef || isRevealing || state.phase !== "PLAYING") return;
+  isRevealing = true;
+  clearTimeout(autoEndTimeout);
+
+  const cur = state.questions[state.qIndex];
+  const updatedPlayers = state.players.map(p => ({
+    ...p,
+    score: p.pick === cur.a ? (p.score || 0) + 10 : (p.score || 0)
+  }));
+
+  await roomRef.update({
+    phase: "REVEAL",
+    players: updatedPlayers,
+    explainText: `✅ Đáp án đúng: ${["A","B","C","D"][cur.a]}. ${cur.opts[cur.a]} — ${cur.exp}`
+  });
+
+  revealTimeout = setTimeout(async () => {
+    isRevealing = false;
+    if (!isHost || !roomRef) return;
+
+    const nextIdx = state.qIndex + 1;
+    if (nextIdx >= 30) {
+      await roomRef.update({ phase: "END" });
+    } else {
+      const nextPlayers = state.players.map(p => ({ ...p, pick: null }));
+      await roomRef.update({
+        qIndex: nextIdx,
+        phase: "PLAYING",
+        roundStartTime: Date.now(),
+        explainText: "",
+        players: nextPlayers
+      });
+      scheduleRoundTimeout();
+    }
   }, 3000);
 }
 
 async function pickAnswer(idx) {
-  if (state.phase !== "PLAYING" || !roomId) return;
-  const meLocal = state.players.find(p => p.id === myId);
-  if (!meLocal || meLocal.pick !== null) return;
+  if (state.phase !== "PLAYING" || !roomRef) return;
+  const me = state.players.find(p => p.id === myId);
+  if (!me || (me.pick !== null && me.pick !== undefined)) return;
 
-  // Cập nhật ngay trên màn hình người bấm cho mượt
-  meLocal.pick = idx;
-  renderUI();
-
-  // Ghi lựa chọn lên Cloud
-  const latest = await fetchRoomData(roomId);
-  if (latest && latest.phase === "PLAYING") {
-    const meCloud = latest.players.find(p => p.id === myId);
-    if (meCloud && meCloud.pick === null) {
-      meCloud.pick = idx;
-      await pushRoomData(roomId, latest);
+  // Dùng transaction để 4 người bấm cùng lúc không đè dữ liệu của nhau
+  await roomRef.transaction((data) => {
+    if (!data || data.phase !== "PLAYING" || !data.players) return data;
+    const p = data.players.find(x => x.id === myId);
+    if (p && (p.pick === null || p.pick === undefined)) {
+      p.pick = idx;
     }
-  }
+    return data;
+  });
 }
 
 // ==================== VẼ GIAO DIỆN ====================
@@ -798,7 +797,7 @@ function renderUI() {
 
     qEl.innerText = cur.q;
     const me = state.players.find(p => p.id === myId);
-    const myPick = me ? me.pick : null;
+    const myPick = (me && me.pick !== undefined) ? me.pick : null;
 
     grid.innerHTML = "";
     ["A", "B", "C", "D"].forEach((letter, i) => {
@@ -824,7 +823,7 @@ function renderUI() {
       expEl.style.display = "none";
     }
   } else if (state.phase === "END") {
-    const sorted = [...state.players].sort((a, b) => b.score - a.score);
+    const sorted = [...state.players].sort((a, b) => (b.score || 0) - (a.score || 0));
     progEl.innerText = "🏁 KẾT THÚC 30 CÂU HỎI";
     document.getElementById("lbl-timer").innerText = "Hoàn thành!";
     document.getElementById("timer-fill").style.width = "100%";
@@ -843,15 +842,16 @@ function renderPlayersRow() {
   for (let i = 0; i < 4; i++) {
     const p = state.players[i];
     if (p) {
+      const hasPick = p.pick !== null && p.pick !== undefined;
       let st = "Sẵn sàng thi đấu";
       if (state.phase === "PLAYING") {
-        st = p.pick !== null ? "✅ Đã chọn đáp án" : "⏳ Đang suy nghĩ...";
+        st = hasPick ? "✅ Đã chọn đáp án" : "⏳ Đang suy nghĩ...";
       } else if (state.phase === "REVEAL" && cur) {
         if (p.pick === cur.a) st = `<span style="color:#10b981;font-weight:700;">+10đ (Chọn ${["A","B","C","D"][p.pick]})</span>`;
-        else if (p.pick !== null) st = `<span style="color:#ef4444;">Sai (Chọn ${["A","B","C","D"][p.pick]})</span>`;
+        else if (hasPick) st = `<span style="color:#ef4444;">Sai (Chọn ${["A","B","C","D"][p.pick]})</span>`;
         else st = "Hết giờ (0đ)";
       } else if (state.phase === "END") {
-        st = `Tổng kết: ${p.score} điểm`;
+        st = `Tổng kết: ${p.score || 0} điểm`;
       }
 
       let adminControls = "";
@@ -868,7 +868,7 @@ function renderPlayersRow() {
         <div class="p-card p${i}">
           <div class="p-top">
             <span class="p-name" title="${esc(p.name)}">${esc(p.name)} ${p.id === myId ? "(Bạn)" : ""}</span>
-            <span class="p-score">${p.score}</span>
+            <span class="p-score">${p.score || 0}</span>
           </div>
           <div class="p-bottom">
             <div class="p-state">${st}</div>
