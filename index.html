@@ -3,9 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Đấu Trường Tri Thức 4 Người - Online Realtime</title>
-  <!-- Sử dụng MQTT over WebSocket để xuyên mọi tường lửa & mạng 4G/Wi-Fi -->
-  <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+  <title>Ai Giỏi Hơn Thành</title>
+  <script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
   <style>
     :root {
       --bg: #0b1120;
@@ -230,10 +229,11 @@
 
     .status-line {
       text-align: center;
-      font-size: 0.84rem;
+      font-size: 0.85rem;
       color: #60a5fa;
       margin-top: 10px;
-      min-height: 18px;
+      min-height: 20px;
+      font-weight: 600;
     }
   </style>
 </head>
@@ -308,7 +308,6 @@
 <script>
 // ==================== KHO DỮ LIỆU CÂU HỎI ĐA LĨNH VỰC ====================
 const QUESTION_BANK = [
-  // Bóng đá
   { cat: "Bóng đá", q: "Đội tuyển quốc gia nào vô địch FIFA World Cup nhiều lần nhất lịch sử?", opts: ["Đức", "Brazil", "Argentina", "Ý"], a: 1, exp: "Brazil giữ kỷ lục với 5 lần vô địch World Cup." },
   { cat: "Bóng đá", q: "Cầu thủ nào giành nhiều Quả bóng vàng (Ballon d'Or) nhất lịch sử?", opts: ["Cristiano Ronaldo", "Lionel Messi", "Michel Platini", "Johan Cruyff"], a: 1, exp: "Lionel Messi sở hữu 8 Quả bóng vàng." },
   { cat: "Bóng đá", q: "Sân vận động Old Trafford là sân nhà của câu lạc bộ nào?", opts: ["Liverpool", "Arsenal", "Manchester United", "Chelsea"], a: 2, exp: "Old Trafford là sân nhà của Manchester United." },
@@ -318,7 +317,6 @@ const QUESTION_BANK = [
   { cat: "Bóng đá", q: "Câu lạc bộ nào vô địch UEFA Champions League nhiều lần nhất?", opts: ["AC Milan", "Bayern Munich", "Real Madrid", "Liverpool"], a: 2, exp: "Real Madrid giữ kỷ lục 15 chức vô địch C1/Champions League." },
   { cat: "Bóng đá", q: "World Cup 2026 được đồng tổ chức bởi 3 quốc gia nào?", opts: ["Mỹ, Canada, Mexico", "Anh, Pháp, Đức", "Nhật Bản, Hàn Quốc, Trung Quốc", "Tây Ban Nha, Bồ Đào Nha, Ý"], a: 0, exp: "World Cup 2026 diễn ra tại Bắc Mỹ: Mỹ, Canada và Mexico." },
 
-  // Địa danh thế giới
   { cat: "Địa danh thế giới", q: "Tháp Eiffel nằm ở thành phố nào của nước Pháp?", opts: ["Lyon", "Marseille", "Paris", "Nice"], a: 2, exp: "Tháp Eiffel nằm tại thủ đô Paris." },
   { cat: "Địa danh thế giới", q: "Quần thể di tích cổ Machu Picchu thuộc quốc gia Nam Mỹ nào?", opts: ["Brazil", "Peru", "Chile", "Colombia"], a: 1, exp: "Machu Picchu thuộc đất nước Peru." },
   { cat: "Địa danh thế giới", q: "Tòa nhà cao nhất thế giới hiện nay (Burj Khalifa) nằm ở đâu?", opts: ["Ả Rập Xê Út", "UAE (Dubai)", "Trung Quốc", "Mỹ"], a: 1, exp: "Burj Khalifa cao 828m tọa lạc tại Dubai, UAE." },
@@ -328,7 +326,6 @@ const QUESTION_BANK = [
   { cat: "Địa danh thế giới", q: "Kim tự tháp Giza nằm ở vùng ngoại ô thủ đô nào của Ai Cập?", opts: ["Alexandria", "Cairo", "Luxor", "Aswan"], a: 1, exp: "Quần thể Giza nằm ngay sát thủ đô Cairo." },
   { cat: "Địa danh thế giới", q: "Eo biển nào ngăn cách châu Á và châu Mỹ tại điểm hẹp nhất?", opts: ["Eo biển Malacca", "Eo biển Bering", "Eo biển Gibraltar", "Eo biển Hormuz"], a: 1, exp: "Eo biển Bering nằm giữa Nga và bang Alaska (Mỹ)." },
 
-  // Văn hóa & Ẩm thực
   { cat: "Văn hóa & Ẩm thực", q: "Trang phục truyền thống Kimono là biểu tượng của quốc gia nào?", opts: ["Hàn Quốc", "Trung Quốc", "Nhật Bản", "Thái Lan"], a: 2, exp: "Kimono là quốc phục truyền thống của Nhật Bản." },
   { cat: "Văn hóa & Ẩm thực", q: "Lễ hội té nước Songkran diễn ra vào tháng 4 hàng năm ở nước nào?", opts: ["Lào", "Thái Lan", "Campuchia", "Myanmar"], a: 1, exp: "Songkran là Tết cổ truyền nổi tiếng của Thái Lan." },
   { cat: "Văn hóa & Ẩm thực", q: "Món ăn Kimchi nổi tiếng có nguồn gốc từ quốc gia nào?", opts: ["Nhật Bản", "Hàn Quốc", "Triều Tiên", "Mông Cổ"], a: 1, exp: "Kimchi là món ăn truyền thống đặc trưng của Hàn Quốc." },
@@ -337,7 +334,6 @@ const QUESTION_BANK = [
   { cat: "Văn hóa & Ẩm thực", q: "Món Pizza Margherita truyền thống có 3 màu tượng trưng cho quốc kỳ nước nào?", opts: ["Pháp", "Ý", "Mexico", "Hungary"], a: 1, exp: "Đỏ, trắng và xanh lá tượng trưng cho quốc kỳ nước Ý." },
   { cat: "Văn hóa & Ẩm thực", q: "Đơn vị tiền tệ chính thức của Nhật Bản là gì?", opts: ["Won", "Nhân dân tệ", "Yên", "Baht"], a: 2, exp: "Đồng Yên (JPY) là tiền tệ của Nhật Bản." },
 
-  // Âm nhạc
   { cat: "Âm nhạc", q: "Nhóm nhạc nam Hàn Quốc nào sở hữu bản hit toàn cầu 'Dynamite'?", opts: ["EXO", "BLACKPINK", "BTS", "BIGBANG"], a: 2, exp: "'Dynamite' là bản hit tiếng Anh đình đám của BTS." },
   { cat: "Âm nhạc", q: "Ai được mệnh danh là 'Ông hoàng nhạc Pop' (King of Pop)?", opts: ["Elvis Presley", "Michael Jackson", "Prince", "Freddie Mercury"], a: 1, exp: "Michael Jackson là Ông hoàng nhạc Pop." },
   { cat: "Âm nhạc", q: "Nhạc cụ truyền thống nào của Việt Nam chỉ có duy nhất 1 dây?", opts: ["Đàn tranh", "Đàn bầu", "Đàn nguyệt", "Đàn tỳ bà"], a: 1, exp: "Đàn bầu (độc huyền cầm) chỉ có 1 dây." },
@@ -345,16 +341,18 @@ const QUESTION_BANK = [
   { cat: "Âm nhạc", q: "Ca sĩ Việt Nam nào là chủ nhân của bản hit 'Lạc Trôi' và 'Hãy Trao Cho Anh'?", opts: ["Đen Vâu", "Sơn Tùng M-TP", "Hoàng Thùy Linh", "Soobin"], a: 1, exp: "Cả hai ca khúc đều của Sơn Tùng M-TP." },
   { cat: "Âm nhạc", q: "Ban nhạc huyền thoại The Beatles đến từ thành phố nào của nước Anh?", opts: ["London", "Manchester", "Liverpool", "Birmingham"], a: 2, exp: "The Beatles thành lập tại Liverpool năm 1960." },
 
-  // Khoa học
   { cat: "Khoa học", q: "Hành tinh nào gần Mặt Trời nhất trong Hệ Mặt Trời?", opts: ["Sao Kim", "Sao Thủy", "Sao Hỏa", "Trái Đất"], a: 1, exp: "Sao Thủy (Mercury) là hành tinh gần Mặt Trời nhất." },
   { cat: "Khoa học", q: "Nguyên tố khí nào chiếm tỷ lệ lớn nhất trong bầu khí quyển Trái Đất?", opts: ["Oxy", "Nitơ", "Cacbonic", "Hydro"], a: 1, exp: "Nitơ chiếm khoảng 78% khí quyển Trái Đất." },
   { cat: "Khoa học", q: "Loài động vật nào chạy nhanh nhất trên cạn?", opts: ["Sư tử", "Báo săn (Cheetah)", "Linh dương", "Ngựa vằn"], a: 1, exp: "Báo săn có thể đạt tốc độ 110–120 km/h." }
 ];
 
-// ==================== KẾT NỐI CLOUD REALTIME (MQTT OVER WEBSOCKET) ====================
-// Sử dụng Public MQTT Broker qua cổng WebSocket SSL (443/8084) - xuyên mọi 4G, Wi-Fi trường học, khác tỉnh thành
-const BROKER_URL = "wss://broker.emqx.io:8084/mqtt";
-const TOPIC_PREFIX = "uet-quiz4-live-2026/";
+// ==================== DANH SÁCH MÁY CHỦ DỰ PHÒNG ĐA CỔNG (TỰ ĐỘNG CHUYỂN ĐỔI) ====================
+const BROKERS = [
+  { name: "Trạm 1 (HiveMQ)", url: "wss://broker.hivemq.com:8884/mqtt" },
+  { name: "Trạm 2 (EMQX)", url: "wss://broker.emqx.io:8084/mqtt" },
+  { name: "Trạm 3 (Mosquitto)", url: "wss://test.mosquitto.org:8081/mqtt" }
+];
+const TOPIC_PREFIX = "uet-quiz4-v3-2026/";
 
 let client = null;
 let roomCode = null;
@@ -363,15 +361,16 @@ let myId = "U-" + Math.random().toString(36).substring(2, 9);
 let timerLoop = null;
 let revealTimeout = null;
 let joinRetryInterval = null;
+let connectTimeoutTimer = null;
 
 function defaultState() {
   return {
     sharedTopic: "Tất cả chủ đề",
-    players: [], // [{ id, name, score, pick }]
+    players: [],
     questions: [],
     qIndex: 0,
     timeLeft: 10.0,
-    phase: "IDLE", // IDLE | PLAYING | REVEAL | END
+    phase: "IDLE",
     explainText: ""
   };
 }
@@ -387,99 +386,49 @@ window.addEventListener("DOMContentLoaded", () => {
   renderPlayersRow();
 });
 
-// ==================== TẠO PHÒNG (HOST) ====================
-function initHost() {
-  const name = document.getElementById("my-name").value.trim() || "Chủ phòng";
-  isHost = true;
-  roomCode = "Q4-" + Math.random().toString(36).substring(2, 6).toUpperCase();
-
-  document.getElementById("btn-create").disabled = true;
-  setStatus("⏳ Đang kết nối máy chủ đám mây...");
-
-  connectBroker(() => {
-    state = defaultState();
-    state.players = [{ id: myId, name, score: 0, pick: null }];
-
-    document.getElementById("connect-controls").style.display = "none";
-    document.getElementById("room-info-bar").style.display = "flex";
-    document.getElementById("lbl-room-id").innerText = roomCode;
-    document.getElementById("btn-start").style.display = "inline-block";
-    document.getElementById("btn-delete-room").style.display = "inline-block";
-    document.getElementById("btn-leave-room").style.display = "none";
+// ==================== KẾT NỐI ĐA TRẠM TỰ ĐỘNG ====================
+function connectWithFallback(brokerIdx, onReady) {
+  if (brokerIdx >= BROKERS.length) {
     document.getElementById("btn-create").disabled = false;
+    document.getElementById("btn-join").disabled = false;
+    setStatus("❌ Mạng hiện tại đang chặn WebSocket. Hãy thử tắt AdBlock hoặc đổi sang 4G/Wi-Fi khác!");
+    return;
+  }
 
-    setStatus("✅ Phòng trực tuyến đã sẵn sàng! Gửi link mời cho bạn bè ở bất kỳ đâu.");
-    publishState(true);
-  });
-}
+  const broker = BROKERS[brokerIdx];
+  setStatus(`⏳ Đang kết nối máy chủ qua ${broker.name}...`);
 
-// ==================== VÀO PHÒNG (GUEST) ====================
-function initGuest() {
-  const name = document.getElementById("my-name").value.trim() || ("Bạn " + Math.floor(Math.random()*90+10));
-  const rawCode = document.getElementById("join-code").value.trim().toUpperCase();
-  if (!rawCode) return setStatus("⚠️ Hãy nhập Mã phòng của bạn bè!");
-
-  isHost = false;
-  roomCode = rawCode;
-  document.getElementById("btn-join").disabled = true;
-  setStatus("⏳ Đang tìm phòng " + roomCode + " trên máy chủ...");
-
-  connectBroker(() => {
-    let joined = false;
-
-    // Gửi yêu cầu xin vào phòng mỗi 1.5s cho đến khi Host phản hồi (tối đa 10s)
-    const sendJoinReq = () => {
-      if (joined) return;
-      sendAction({ type: "JOIN_REQ", id: myId, name });
-    };
-    sendJoinReq();
-    let attempts = 0;
-    joinRetryInterval = setInterval(() => {
-      attempts++;
-      if (joined) {
-        clearInterval(joinRetryInterval);
-      } else if (attempts >= 7) {
-        clearInterval(joinRetryInterval);
-        resetToHome("❌ Không tìm thấy phòng " + roomCode + " (Chủ phòng chưa mở hoặc đã xóa phòng).");
-      } else {
-        sendJoinReq();
-      }
-    }, 1500);
-
-    // Lắng nghe khi nhận được STATE đầu tiên có tên mình
-    window._onGuestStateChecked = (newState) => {
-      if (!joined && newState.players.some(p => p.id === myId)) {
-        joined = true;
-        clearInterval(joinRetryInterval);
-        document.getElementById("connect-controls").style.display = "none";
-        document.getElementById("room-info-bar").style.display = "flex";
-        document.getElementById("lbl-room-id").innerText = roomCode;
-        document.getElementById("btn-start").style.display = "none";
-        document.getElementById("btn-delete-room").style.display = "none";
-        document.getElementById("btn-leave-room").style.display = "inline-block";
-        document.getElementById("btn-join").disabled = false;
-        setStatus("✅ Đã kết nối vào phòng thành công! Bạn có thể chọn đề chung ở khung trên.");
-      }
-    };
-  });
-}
-
-function connectBroker(onReady) {
   if (client) { try { client.end(true); } catch(e) {} }
+  clearTimeout(connectTimeoutTimer);
 
-  client = mqtt.connect(BROKER_URL, {
-    clientId: "quiz_" + myId + "_" + Math.random().toString(16).slice(2, 6),
+  let connectedFlag = false;
+  client = mqtt.connect(broker.url, {
+    clientId: "q4_" + myId + "_" + Math.random().toString(16).slice(2, 6),
     clean: true,
-    reconnectPeriod: 2000,
-    connectTimeout: 8000
+    reconnectPeriod: 0, // Tắt tự reconnect nội bộ để ta tự chuyển sang trạm dự phòng
+    connectTimeout: 4500
   });
+
+  // Nếu sau 5 giây chưa nối được trạm này -> tự động nhảy sang trạm tiếp theo
+  connectTimeoutTimer = setTimeout(() => {
+    if (!connectedFlag) {
+      try { client.end(true); } catch(e) {}
+      connectWithFallback(brokerIdx + 1, onReady);
+    }
+  }, 5000);
 
   const topicState = TOPIC_PREFIX + roomCode + "/state";
   const topicAction = TOPIC_PREFIX + roomCode + "/action";
 
   client.on("connect", () => {
+    connectedFlag = true;
+    clearTimeout(connectTimeoutTimer);
     client.subscribe([topicState, topicAction], { qos: 1 }, (err) => {
-      if (!err) onReady();
+      if (!err) {
+        onReady(broker.name);
+      } else {
+        connectWithFallback(brokerIdx + 1, onReady);
+      }
     });
   });
 
@@ -497,7 +446,7 @@ function connectBroker(onReady) {
       }
       if (!isHost && msg.state) {
         state = msg.state;
-        if (window._onGuestStateChecked) window._onGuestStateChecked(state);
+        if (window._onGuestStateReceived) window._onGuestStateReceived(state);
         renderUI();
       }
     } else if (topic === topicAction) {
@@ -512,19 +461,101 @@ function connectBroker(onReady) {
     }
   });
 
-  client.on("error", (err) => {
-    console.error("MQTT Error:", err);
-    document.getElementById("btn-create").disabled = false;
-    document.getElementById("btn-join").disabled = false;
-    setStatus("❌ Lỗi kết nối máy chủ. Hãy kiểm tra mạng và thử lại!");
+  client.on("error", () => {
+    if (!connectedFlag) {
+      clearTimeout(connectTimeoutTimer);
+      try { client.end(true); } catch(e) {}
+      connectWithFallback(brokerIdx + 1, onReady);
+    }
   });
 }
 
-function publishState(retain = false) {
+// ==================== TẠO PHÒNG (HOST) ====================
+function initHost() {
+  const name = document.getElementById("my-name").value.trim() || "Chủ phòng";
+  isHost = true;
+  roomCode = "Q4-" + Math.random().toString(36).substring(2, 6).toUpperCase();
+
+  document.getElementById("btn-create").disabled = true;
+  document.getElementById("btn-join").disabled = true;
+
+  connectWithFallback(0, (brokerName) => {
+    state = defaultState();
+    state.players = [{ id: myId, name, score: 0, pick: null }];
+
+    document.getElementById("connect-controls").style.display = "none";
+    document.getElementById("room-info-bar").style.display = "flex";
+    document.getElementById("lbl-room-id").innerText = roomCode;
+    document.getElementById("btn-start").style.display = "inline-block";
+    document.getElementById("btn-delete-room").style.display = "inline-block";
+    document.getElementById("btn-leave-room").style.display = "none";
+    document.getElementById("btn-create").disabled = false;
+    document.getElementById("btn-join").disabled = false;
+
+    setStatus(`✅ Đã tạo phòng thành công trên ${brokerName}! Copy link gửi bạn bè ngay.`);
+    publishState();
+  });
+}
+
+// ==================== VÀO PHÒNG (GUEST) ====================
+function initGuest() {
+  const name = document.getElementById("my-name").value.trim() || ("Bạn " + Math.floor(Math.random()*90+10));
+  const rawCode = document.getElementById("join-code").value.trim().toUpperCase();
+  if (!rawCode) return setStatus("⚠️ Hãy nhập Mã phòng của bạn bè!");
+
+  isHost = false;
+  roomCode = rawCode;
+  document.getElementById("btn-create").disabled = true;
+  document.getElementById("btn-join").disabled = true;
+
+  connectWithFallback(0, (brokerName) => {
+    setStatus(`📡 Đã nối tới ${brokerName}, đang đồng bộ dữ liệu phòng ${roomCode}...`);
+    let joined = false;
+
+    // Ngay khi nhận được trạng thái phòng lưu trên Broker (retain), hiển thị phòng ngay
+    window._onGuestStateReceived = (cloudState) => {
+      if (!joined) {
+        joined = true;
+        clearInterval(joinRetryInterval);
+        document.getElementById("connect-controls").style.display = "none";
+        document.getElementById("room-info-bar").style.display = "flex";
+        document.getElementById("lbl-room-id").innerText = roomCode;
+        document.getElementById("btn-start").style.display = "none";
+        document.getElementById("btn-delete-room").style.display = "none";
+        document.getElementById("btn-leave-room").style.display = "inline-block";
+        document.getElementById("btn-create").disabled = false;
+        document.getElementById("btn-join").disabled = false;
+        setStatus(`✅ Đã vào phòng ${roomCode} (${brokerName})! Bạn có thể chọn đề chung ở trên.`);
+      }
+      // Nếu tên mình chưa có trong danh sách thì gửi yêu cầu ghi danh
+      if (!cloudState.players.some(p => p.id === myId)) {
+        sendAction({ type: "JOIN_REQ", id: myId, name });
+      }
+    };
+
+    // Gửi yêu cầu xin vào phòng chủ động
+    sendAction({ type: "JOIN_REQ", id: myId, name });
+    let tries = 0;
+    joinRetryInterval = setInterval(() => {
+      tries++;
+      if (joined && state.players.some(p => p.id === myId)) {
+        clearInterval(joinRetryInterval);
+      } else if (tries >= 6 && !joined) {
+        clearInterval(joinRetryInterval);
+        resetToHome(`❌ Không tìm thấy phòng ${roomCode} (Hãy kiểm tra lại mã phòng hoặc bảo Chủ phòng bấm Tạo Phòng trước).`);
+      } else {
+        sendAction({ type: "JOIN_REQ", id: myId, name });
+      }
+    }, 1500);
+  });
+}
+
+// Luôn lưu trạng thái phòng mới nhất lên Broker bằng retain: true để người vào sau thấy ngay lập tức
+function publishState() {
   renderUI();
   if (!isHost || !client || !client.connected) return;
   const topicState = TOPIC_PREFIX + roomCode + "/state";
-  client.publish(topicState, JSON.stringify({ type: "SYNC", state }), { qos: 0, retain });
+  client.publish(topicState, JSON.stringify({ type: "SYNC", state }), { qos: 1, retain: true });
 }
 
 function sendAction(actionObj) {
@@ -533,11 +564,10 @@ function sendAction(actionObj) {
   client.publish(topicAction, JSON.stringify(actionObj), { qos: 1 });
 }
 
-// ==================== XỬ LÝ LOGIC PHÍA CHỦ PHÒNG ====================
+// ==================== XỬ LÝ PHÍA CHỦ PHÒNG ====================
 function handleHostAction(msg) {
   if (msg.type === "JOIN_REQ") {
-    const exists = state.players.find(p => p.id === msg.id);
-    if (exists) {
+    if (state.players.some(p => p.id === msg.id)) {
       publishState();
       return;
     }
@@ -602,9 +632,11 @@ function deleteRoom() {
 
   if (client && client.connected) {
     const topicState = TOPIC_PREFIX + roomCode + "/state";
+    // Xóa bản lưu trên Broker bằng payload rỗng + thông báo ROOM_DELETED
     client.publish(topicState, JSON.stringify({ type: "ROOM_DELETED" }), { qos: 1, retain: false });
+    client.publish(topicState, "", { qos: 1, retain: true });
   }
-  setTimeout(() => resetToHome("🗑️ Đã xóa phòng và quay lại trang chính."), 200);
+  setTimeout(() => resetToHome("🗑️ Đã xóa phòng và quay lại trang chính."), 250);
 }
 
 function leaveRoom() {
@@ -617,7 +649,8 @@ function resetToHome(statusMsg = "") {
   clearInterval(timerLoop);
   clearTimeout(revealTimeout);
   clearInterval(joinRetryInterval);
-  window._onGuestStateChecked = null;
+  clearTimeout(connectTimeoutTimer);
+  window._onGuestStateReceived = null;
 
   if (client) { try { client.end(true); } catch(e) {} client = null; }
 
