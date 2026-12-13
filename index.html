@@ -4,7 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Ai Giỏi Hơn Thành</title>
-  <script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
+  <!-- Bản mqtt 4.3.7 gọn nhẹ, ổn định trên mọi trình duyệt PC & Mobile -->
+  <script src="https://unpkg.com/mqtt@4.3.7/dist/mqtt.min.js"></script>
   <style>
     :root {
       --bg: #0b1120;
@@ -241,7 +242,7 @@
   <div class="main-frame">
     <!-- 1. THANH KẾT NỐI & QUẢN LÝ PHÒNG -->
     <div class="top-bar">
-      <div class="brand">⚡ Đấu Trường Tri Thức (4 Người Chung 1 Đề)</div>
+      <div class="brand">⚡ Đấu Trường Tri Thức</div>
       <div class="room-actions" id="connect-controls">
         <input type="text" id="my-name" placeholder="Tên của bạn..." style="width:130px;" maxlength="14" />
         <button class="btn-blue" id="btn-create" onclick="initHost()">Tạo Phòng</button>
@@ -346,13 +347,10 @@ const QUESTION_BANK = [
   { cat: "Khoa học", q: "Loài động vật nào chạy nhanh nhất trên cạn?", opts: ["Sư tử", "Báo săn (Cheetah)", "Linh dương", "Ngựa vằn"], a: 1, exp: "Báo săn có thể đạt tốc độ 110–120 km/h." }
 ];
 
-// ==================== DANH SÁCH MÁY CHỦ DỰ PHÒNG ĐA CỔNG (TỰ ĐỘNG CHUYỂN ĐỔI) ====================
-const BROKERS = [
-  { name: "Trạm 1 (HiveMQ)", url: "wss://broker.hivemq.com:8884/mqtt" },
-  { name: "Trạm 2 (EMQX)", url: "wss://broker.emqx.io:8084/mqtt" },
-  { name: "Trạm 3 (Mosquitto)", url: "wss://test.mosquitto.org:8081/mqtt" }
-];
-const TOPIC_PREFIX = "uet-quiz4-v3-2026/";
+// ==================== KẾT NỐI ĐỒNG NHẤT 1 ĐIỂM HẸN DUY NHẤT ====================
+// Sử dụng EMQX WSS qua cổng 8084 (chuẩn TLS/HTTPS) để tất cả mọi máy (gần hay xa) đều vào chung 1 trạm
+const BROKER_URL = "wss://broker.emqx.io:8084/mqtt";
+const TOPIC_PREFIX = "uet-quiz4-live-v4/";
 
 let client = null;
 let roomCode = null;
@@ -361,7 +359,7 @@ let myId = "U-" + Math.random().toString(36).substring(2, 9);
 let timerLoop = null;
 let revealTimeout = null;
 let joinRetryInterval = null;
-let connectTimeoutTimer = null;
+let hostHeartbeat = null;
 
 function defaultState() {
   return {
@@ -386,88 +384,76 @@ window.addEventListener("DOMContentLoaded", () => {
   renderPlayersRow();
 });
 
-// ==================== KẾT NỐI ĐA TRẠM TỰ ĐỘNG ====================
-function connectWithFallback(brokerIdx, onReady) {
-  if (brokerIdx >= BROKERS.length) {
-    document.getElementById("btn-create").disabled = false;
-    document.getElementById("btn-join").disabled = false;
-    setStatus("❌ Mạng hiện tại đang chặn WebSocket. Hãy thử tắt AdBlock hoặc đổi sang 4G/Wi-Fi khác!");
-    return;
-  }
-
-  const broker = BROKERS[brokerIdx];
-  setStatus(`⏳ Đang kết nối máy chủ qua ${broker.name}...`);
-
+// ==================== KẾT NỐI BROKER CHUNG ====================
+function connectSingleBroker(onConnected) {
   if (client) { try { client.end(true); } catch(e) {} }
-  clearTimeout(connectTimeoutTimer);
 
-  let connectedFlag = false;
-  client = mqtt.connect(broker.url, {
+  setStatus("⏳ Đang kết nối tới máy chủ trực tuyến...");
+  client = mqtt.connect(BROKER_URL, {
     clientId: "q4_" + myId + "_" + Math.random().toString(16).slice(2, 6),
     clean: true,
-    reconnectPeriod: 0, // Tắt tự reconnect nội bộ để ta tự chuyển sang trạm dự phòng
-    connectTimeout: 4500
+    reconnectPeriod: 1500,
+    connectTimeout: 10000
   });
 
-  // Nếu sau 5 giây chưa nối được trạm này -> tự động nhảy sang trạm tiếp theo
-  connectTimeoutTimer = setTimeout(() => {
-    if (!connectedFlag) {
-      try { client.end(true); } catch(e) {}
-      connectWithFallback(brokerIdx + 1, onReady);
-    }
-  }, 5000);
-
-  const topicState = TOPIC_PREFIX + roomCode + "/state";
-  const topicAction = TOPIC_PREFIX + roomCode + "/action";
+  const topicRoom = TOPIC_PREFIX + roomCode;
 
   client.on("connect", () => {
-    connectedFlag = true;
-    clearTimeout(connectTimeoutTimer);
-    client.subscribe([topicState, topicAction], { qos: 1 }, (err) => {
+    client.subscribe(topicRoom, { qos: 0 }, (err) => {
       if (!err) {
-        onReady(broker.name);
+        onConnected();
       } else {
-        connectWithFallback(brokerIdx + 1, onReady);
+        setStatus("❌ Lỗi đăng ký kênh phòng: " + err.message);
       }
     });
   });
 
   client.on("message", (topic, payload) => {
+    if (topic !== topicRoom) return;
     let msg;
     try { msg = JSON.parse(payload.toString()); } catch (e) { return; }
 
-    if (topic === topicState) {
-      if (msg.type === "ROOM_DELETED") {
-        if (!isHost) {
-          alert("Chủ phòng đã giải tán và xóa phòng!");
-          resetToHome("🗑️ Phòng đã bị xóa bởi Chủ phòng.");
-        }
-        return;
+    // Bỏ qua gói tin do chính mình tự phát ra
+    if (msg.senderId === myId) return;
+
+    if (msg.type === "ROOM_DELETED") {
+      if (!isHost) {
+        alert("Chủ phòng đã giải tán và xóa phòng!");
+        resetToHome("🗑️ Phòng đã bị xóa bởi Chủ phòng.");
       }
-      if (!isHost && msg.state) {
-        state = msg.state;
-        if (window._onGuestStateReceived) window._onGuestStateReceived(state);
-        renderUI();
-      }
-    } else if (topic === topicAction) {
-      if (msg.type === "KICK" && msg.targetId === myId && !isHost) {
-        alert("Chủ phòng đã mời bạn ra khỏi phòng!");
-        resetToHome("🚫 Bạn đã bị mời ra khỏi phòng.");
-        return;
-      }
-      if (isHost) {
-        handleHostAction(msg);
-      }
+      return;
+    }
+
+    if (msg.type === "KICK" && msg.targetId === myId && !isHost) {
+      alert("Chủ phòng đã mời bạn ra khỏi phòng!");
+      resetToHome("🚫 Bạn đã bị mời ra khỏi phòng.");
+      return;
+    }
+
+    if (isHost) {
+      handleHostReceive(msg);
+    } else if (msg.type === "SYNC" && msg.state) {
+      state = msg.state;
+      if (window._onGuestSynced) window._onGuestSynced(state);
+      renderUI();
     }
   });
 
-  client.on("error", () => {
-    if (!connectedFlag) {
-      clearTimeout(connectTimeoutTimer);
-      try { client.end(true); } catch(e) {}
-      connectWithFallback(brokerIdx + 1, onReady);
-    }
+  client.on("error", (err) => {
+    console.warn("MQTT warning:", err);
   });
+}
+
+function sendPacket(obj) {
+  if (!client || !client.connected || !roomCode) return;
+  const topicRoom = TOPIC_PREFIX + roomCode;
+  client.publish(topicRoom, JSON.stringify({ ...obj, senderId: myId }), { qos: 0 });
+}
+
+function publishState() {
+  renderUI();
+  if (!isHost) return;
+  sendPacket({ type: "SYNC", state });
 }
 
 // ==================== TẠO PHÒNG (HOST) ====================
@@ -479,7 +465,7 @@ function initHost() {
   document.getElementById("btn-create").disabled = true;
   document.getElementById("btn-join").disabled = true;
 
-  connectWithFallback(0, (brokerName) => {
+  connectSingleBroker(() => {
     state = defaultState();
     state.players = [{ id: myId, name, score: 0, pick: null }];
 
@@ -492,8 +478,16 @@ function initHost() {
     document.getElementById("btn-create").disabled = false;
     document.getElementById("btn-join").disabled = false;
 
-    setStatus(`✅ Đã tạo phòng thành công trên ${brokerName}! Copy link gửi bạn bè ngay.`);
+    setStatus(`✅ Phòng ${roomCode} đã mở! Gửi mã hoặc link mời cho bạn bè ngay.`);
     publishState();
+
+    // Nhịp tim mỗi 2 giây để đảm bảo người chơi mới vào luôn nhận được trạng thái phòng ngay lập tức
+    clearInterval(hostHeartbeat);
+    hostHeartbeat = setInterval(() => {
+      if (isHost && client && client.connected) {
+        sendPacket({ type: "SYNC", state });
+      }
+    }, 2000);
   });
 }
 
@@ -508,13 +502,12 @@ function initGuest() {
   document.getElementById("btn-create").disabled = true;
   document.getElementById("btn-join").disabled = true;
 
-  connectWithFallback(0, (brokerName) => {
-    setStatus(`📡 Đã nối tới ${brokerName}, đang đồng bộ dữ liệu phòng ${roomCode}...`);
+  connectSingleBroker(() => {
+    setStatus(`📡 Đã nối máy chủ, đang xin vào phòng ${roomCode}...`);
     let joined = false;
 
-    // Ngay khi nhận được trạng thái phòng lưu trên Broker (retain), hiển thị phòng ngay
-    window._onGuestStateReceived = (cloudState) => {
-      if (!joined) {
+    window._onGuestSynced = (cloudState) => {
+      if (!joined && cloudState.players.some(p => p.id === myId)) {
         joined = true;
         clearInterval(joinRetryInterval);
         document.getElementById("connect-controls").style.display = "none";
@@ -525,54 +518,36 @@ function initGuest() {
         document.getElementById("btn-leave-room").style.display = "inline-block";
         document.getElementById("btn-create").disabled = false;
         document.getElementById("btn-join").disabled = false;
-        setStatus(`✅ Đã vào phòng ${roomCode} (${brokerName})! Bạn có thể chọn đề chung ở trên.`);
-      }
-      // Nếu tên mình chưa có trong danh sách thì gửi yêu cầu ghi danh
-      if (!cloudState.players.some(p => p.id === myId)) {
-        sendAction({ type: "JOIN_REQ", id: myId, name });
+        setStatus(`✅ Đã vào phòng ${roomCode} thành công! Bạn có thể chọn đề chung ở trên.`);
       }
     };
 
-    // Gửi yêu cầu xin vào phòng chủ động
-    sendAction({ type: "JOIN_REQ", id: myId, name });
+    // Gửi yêu cầu xin vào phòng mỗi 1 giây cho đến khi Chủ phòng xác nhận
+    sendPacket({ type: "JOIN_REQ", id: myId, name });
     let tries = 0;
     joinRetryInterval = setInterval(() => {
       tries++;
-      if (joined && state.players.some(p => p.id === myId)) {
+      if (joined) {
         clearInterval(joinRetryInterval);
-      } else if (tries >= 6 && !joined) {
+      } else if (tries >= 10) {
         clearInterval(joinRetryInterval);
-        resetToHome(`❌ Không tìm thấy phòng ${roomCode} (Hãy kiểm tra lại mã phòng hoặc bảo Chủ phòng bấm Tạo Phòng trước).`);
+        resetToHome(`❌ Không thấy phản hồi từ phòng ${roomCode} (Hãy kiểm tra mã phòng hoặc nhắc Chủ phòng giữ tab mở).`);
       } else {
-        sendAction({ type: "JOIN_REQ", id: myId, name });
+        sendPacket({ type: "JOIN_REQ", id: myId, name });
       }
-    }, 1500);
+    }, 1000);
   });
 }
 
-// Luôn lưu trạng thái phòng mới nhất lên Broker bằng retain: true để người vào sau thấy ngay lập tức
-function publishState() {
-  renderUI();
-  if (!isHost || !client || !client.connected) return;
-  const topicState = TOPIC_PREFIX + roomCode + "/state";
-  client.publish(topicState, JSON.stringify({ type: "SYNC", state }), { qos: 1, retain: true });
-}
-
-function sendAction(actionObj) {
-  if (!client || !client.connected) return;
-  const topicAction = TOPIC_PREFIX + roomCode + "/action";
-  client.publish(topicAction, JSON.stringify(actionObj), { qos: 1 });
-}
-
 // ==================== XỬ LÝ PHÍA CHỦ PHÒNG ====================
-function handleHostAction(msg) {
+function handleHostReceive(msg) {
   if (msg.type === "JOIN_REQ") {
     if (state.players.some(p => p.id === msg.id)) {
       publishState();
       return;
     }
     if (state.players.length >= 4) {
-      sendAction({ type: "KICK", targetId: msg.id });
+      sendPacket({ type: "KICK", targetId: msg.id });
       return;
     }
     state.players.push({ id: msg.id, name: msg.name, score: 0, pick: null });
@@ -620,7 +595,7 @@ function hostKickPlayer(targetId) {
 
   if (!confirm(`Bạn có chắc muốn kick "${target.name}" khỏi phòng?`)) return;
 
-  sendAction({ type: "KICK", targetId });
+  sendPacket({ type: "KICK", targetId });
   state.players = state.players.filter(p => p.id !== targetId);
   publishState();
   setStatus(`🚫 Đã mời "${target.name}" ra khỏi phòng.`);
@@ -630,18 +605,13 @@ function deleteRoom() {
   if (!isHost) return;
   if (!confirm("Bạn có chắc muốn xóa phòng này và quay lại trang chính?")) return;
 
-  if (client && client.connected) {
-    const topicState = TOPIC_PREFIX + roomCode + "/state";
-    // Xóa bản lưu trên Broker bằng payload rỗng + thông báo ROOM_DELETED
-    client.publish(topicState, JSON.stringify({ type: "ROOM_DELETED" }), { qos: 1, retain: false });
-    client.publish(topicState, "", { qos: 1, retain: true });
-  }
-  setTimeout(() => resetToHome("🗑️ Đã xóa phòng và quay lại trang chính."), 250);
+  sendPacket({ type: "ROOM_DELETED" });
+  setTimeout(() => resetToHome("🗑️ Đã xóa phòng và quay lại trang chính."), 200);
 }
 
 function leaveRoom() {
   if (isHost) return deleteRoom();
-  sendAction({ type: "LEAVE", id: myId });
+  sendPacket({ type: "LEAVE", id: myId });
   setTimeout(() => resetToHome("🚪 Bạn đã rời khỏi phòng."), 150);
 }
 
@@ -649,8 +619,8 @@ function resetToHome(statusMsg = "") {
   clearInterval(timerLoop);
   clearTimeout(revealTimeout);
   clearInterval(joinRetryInterval);
-  clearTimeout(connectTimeoutTimer);
-  window._onGuestStateReceived = null;
+  clearInterval(hostHeartbeat);
+  window._onGuestSynced = null;
 
   if (client) { try { client.end(true); } catch(e) {} client = null; }
 
@@ -687,7 +657,7 @@ function resetToHome(statusMsg = "") {
 
 function copyLink() {
   const link = `${location.origin}${location.pathname}?room=${encodeURIComponent(roomCode)}`;
-  navigator.clipboard.writeText(link).then(() => setStatus("🔗 Đã copy link mời! Gửi cho bạn bè ở bất kỳ đâu để vào phòng ngay."));
+  navigator.clipboard.writeText(link).then(() => setStatus("🔗 Đã copy link mời! Gửi cho bạn bè để vào phòng ngay."));
 }
 
 // ==================== CHỌN ĐỀ CHUNG ====================
@@ -702,7 +672,7 @@ function chooseTopic(topicName) {
     state.sharedTopic = topicName;
     publishState();
   } else {
-    sendAction({ type: "TOPIC", topic: topicName });
+    sendPacket({ type: "TOPIC", topic: topicName });
   }
 }
 
@@ -796,7 +766,7 @@ function pickAnswer(idx) {
   } else {
     me.pick = idx;
     renderUI();
-    sendAction({ type: "PICK", id: myId, idx });
+    sendPacket({ type: "PICK", id: myId, idx });
   }
 }
 
