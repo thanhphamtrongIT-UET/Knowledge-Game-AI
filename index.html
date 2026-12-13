@@ -3,8 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Ai giỏi hơn Thành</title>
-  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <title>Đấu Trường Tri Thức 4 Người - Online Realtime</title>
+  <!-- Sử dụng MQTT over WebSocket để xuyên mọi tường lửa & mạng 4G/Wi-Fi -->
+  <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
   <style>
     :root {
       --bg: #0b1120;
@@ -33,7 +34,6 @@
       padding: 12px;
     }
 
-    /* KHUNG CHÍNH DUY NHẤT */
     .main-frame {
       width: 100%;
       max-width: 1050px;
@@ -44,7 +44,6 @@
       box-shadow: 0 20px 50px rgba(0,0,0,0.6);
     }
 
-    /* THANH TOP: PHÒNG & LINK MỜI */
     .top-bar {
       display: flex;
       flex-wrap: wrap;
@@ -75,10 +74,11 @@
     .btn-green { background: var(--success); color: #fff; }
     .btn-green:hover:not(:disabled) { background: #059669; }
     .btn-amber { background: var(--warning); color: #0f172a; }
+    .btn-red { background: var(--danger); color: #fff; }
+    .btn-red:hover:not(:disabled) { background: #dc2626; }
     .btn-ghost { background: var(--panel-2); border: 1px solid var(--border); color: var(--text); }
     .btn-ghost:hover:not(:disabled) { background: #293548; }
 
-    /* THANH CHỌN ĐỀ CHUNG CHO CẢ 4 NGƯỜI */
     .topic-bar {
       background: var(--bg);
       border: 1px solid var(--border);
@@ -108,14 +108,12 @@
     .search-row { display: flex; gap: 8px; }
     .search-row input { flex: 1; }
 
-    /* KHU VỰC CÂU HỎI TRUNG TÂM */
     .arena-box {
       background: var(--bg);
       border: 1px solid var(--border);
       border-radius: 14px;
       padding: 16px;
       margin-bottom: 14px;
-      position: relative;
     }
     .arena-meta {
       display: flex;
@@ -147,7 +145,6 @@
       min-height: 54px;
     }
 
-    /* 4 ĐÁP ÁN CHUNG */
     .answers-grid {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -190,7 +187,6 @@
       display: none;
     }
 
-    /* 4 Ô NGƯỜI CHƠI NẰM NGAY BÊN DƯỚI TRONG CÙNG 1 KHUNG */
     .players-row {
       display: grid;
       grid-template-columns: repeat(4, 1fr);
@@ -213,10 +209,24 @@
     .p-card.p2 { border-top-color: var(--c2); }
     .p-card.p3 { border-top-color: var(--c3); }
 
-    .p-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+    .p-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 6px; }
     .p-name { font-weight: 700; font-size: 0.92rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .p-score { font-size: 1.35rem; font-weight: 800; color: #fbbf24; }
-    .p-state { font-size: 0.8rem; color: var(--muted); margin-top: 4px; }
+    .p-score { font-size: 1.35rem; font-weight: 800; color: #fbbf24; flex-shrink: 0; }
+    .p-bottom { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-top: 4px; }
+    .p-state { font-size: 0.78rem; color: var(--muted); }
+
+    .host-mini-btns { display: flex; gap: 4px; flex-shrink: 0; }
+    .mini-btn {
+      padding: 3px 6px;
+      font-size: 0.72rem;
+      border-radius: 5px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+    .mini-btn:hover { background: #334155; }
+    .mini-btn.kick { border-color: rgba(239, 68, 68, 0.5); color: #fca5a5; }
+    .mini-btn.kick:hover { background: var(--danger); color: #fff; }
 
     .status-line {
       text-align: center;
@@ -229,26 +239,28 @@
 </head>
 <body>
   <div class="main-frame">
-    <!-- 1. THANH KẾT NỐI PHÒNG -->
+    <!-- 1. THANH KẾT NỐI & QUẢN LÝ PHÒNG -->
     <div class="top-bar">
       <div class="brand">⚡ Đấu Trường Tri Thức (4 Người Chung 1 Đề)</div>
       <div class="room-actions" id="connect-controls">
         <input type="text" id="my-name" placeholder="Tên của bạn..." style="width:130px;" maxlength="14" />
-        <button class="btn-blue" onclick="initHost()">Tạo Phòng</button>
+        <button class="btn-blue" id="btn-create" onclick="initHost()">Tạo Phòng</button>
         <input type="text" id="join-code" placeholder="Mã phòng..." style="width:125px;" />
-        <button class="btn-green" onclick="initGuest()">Vào Phòng</button>
+        <button class="btn-green" id="btn-join" onclick="initGuest()">Vào Phòng</button>
       </div>
       <div class="room-actions" id="room-info-bar" style="display:none;">
         <span style="font-size:0.85rem; color:var(--muted);">Mã phòng: <strong id="lbl-room-id" style="color:#60a5fa; font-family:monospace;"></strong></span>
-        <button class="btn-ghost" onclick="copyLink()">🔗 Copy Link Mời Bạn</button>
+        <button class="btn-ghost" onclick="copyLink()">🔗 Copy Link Mời</button>
         <button class="btn-green" id="btn-start" onclick="startMatch()">▶ Bắt Đầu (30 Câu)</button>
+        <button class="btn-red" id="btn-delete-room" onclick="deleteRoom()" style="display:none;">🗑️ Xóa Phòng</button>
+        <button class="btn-ghost" id="btn-leave-room" onclick="leaveRoom()" style="display:none;">🚪 Rời Phòng</button>
       </div>
     </div>
 
-    <!-- 2. KHUNG CHỌN CHỦ ĐỀ CHUNG (AI CŨNG CHỌN ĐƯỢC TRÊN CÙNG 1 KHUNG) -->
+    <!-- 2. KHUNG CHỌN CHỦ ĐỀ CHUNG -->
     <div class="topic-bar">
       <div class="topic-header">
-        <span style="font-size:0.88rem; font-weight:700;">📚 Đề thi chung hiện tại: <span id="lbl-current-topic" style="color:#fbbf24;">Tất cả chủ đề (Trộn ngẫu nhiên)</span></span>
+        <span style="font-size:0.88rem; font-weight:700;">📚 Đề thi chung hiện tại: <span id="lbl-current-topic" style="color:#fbbf24;">Tất cả chủ đề</span></span>
         <span style="font-size:0.78rem; color:var(--muted);">Bất kỳ ai chọn chủ đề đều cập nhật cho cả 4 người</span>
       </div>
       <div class="topic-chips" id="topic-chips">
@@ -265,7 +277,7 @@
       </div>
     </div>
 
-    <!-- 3. KHUNG HIỂN THỊ CÂU HỎI & 4 ĐÁP ÁN -->
+    <!-- 3. KHUNG CÂU HỎI & ĐÁP ÁN -->
     <div class="arena-box">
       <div class="arena-meta">
         <span id="lbl-progress">Chưa bắt đầu • 30 câu / 10 giây mỗi câu</span>
@@ -287,7 +299,7 @@
       <div class="explain-banner" id="explain-banner"></div>
     </div>
 
-    <!-- 4. KHUNG 4 NGƯỜI CHƠI TRỰC TIẾP BÊN DƯỚI -->
+    <!-- 4. KHUNG 4 NGƯỜI CHƠI -->
     <div class="players-row" id="players-row"></div>
 
     <div class="status-line" id="status-line"></div>
@@ -339,174 +351,325 @@ const QUESTION_BANK = [
   { cat: "Khoa học", q: "Loài động vật nào chạy nhanh nhất trên cạn?", opts: ["Sư tử", "Báo săn (Cheetah)", "Linh dương", "Ngựa vằn"], a: 1, exp: "Báo săn có thể đạt tốc độ 110–120 km/h." }
 ];
 
-// ==================== QUẢN LÝ TRẠNG THÁI CHUNG ====================
-let peer = null;
-let isHost = false;
-let myId = null;
-let hostConn = null;
-let guestConns = {};
-let timerLoop = null;
+// ==================== KẾT NỐI CLOUD REALTIME (MQTT OVER WEBSOCKET) ====================
+// Sử dụng Public MQTT Broker qua cổng WebSocket SSL (443/8084) - xuyên mọi 4G, Wi-Fi trường học, khác tỉnh thành
+const BROKER_URL = "wss://broker.emqx.io:8084/mqtt";
+const TOPIC_PREFIX = "uet-quiz4-live-2026/";
 
-let state = {
-  sharedTopic: "Tất cả chủ đề",
-  players: [], // tối đa 4 người: [{ id, name, score, pick }]
-  questions: [],
-  qIndex: 0,
-  timeLeft: 10.0,
-  phase: "IDLE", // IDLE | PLAYING | REVEAL | END
-  explainText: ""
-};
+let client = null;
+let roomCode = null;
+let isHost = false;
+let myId = "U-" + Math.random().toString(36).substring(2, 9);
+let timerLoop = null;
+let revealTimeout = null;
+let joinRetryInterval = null;
+
+function defaultState() {
+  return {
+    sharedTopic: "Tất cả chủ đề",
+    players: [], // [{ id, name, score, pick }]
+    questions: [],
+    qIndex: 0,
+    timeLeft: 10.0,
+    phase: "IDLE", // IDLE | PLAYING | REVEAL | END
+    explainText: ""
+  };
+}
+
+let state = defaultState();
 
 window.addEventListener("DOMContentLoaded", () => {
   const urlParams = new URLSearchParams(window.location.search);
-  if (urlParams.get("room")) {
-    document.getElementById("join-code").value = urlParams.get("room");
+  const r = urlParams.get("room");
+  if (r) {
+    document.getElementById("join-code").value = r.trim().toUpperCase();
   }
   renderPlayersRow();
 });
 
-function peerOpts() {
-  return {
-    config: {
-      iceServers: [
-        { urls: "stun:stun.l.google.com:19302" },
-        { urls: "stun:stun1.l.google.com:19302" },
-        {
-          urls: "turn:openrelay.metered.ca:80",
-          username: "openrelayproject",
-          credential: "openrelayproject"
-        },
-        {
-          urls: "turn:openrelay.metered.ca:443",
-          username: "openrelayproject",
-          credential: "openrelayproject"
-        },
-        {
-          urls: "turn:openrelay.metered.ca:443?transport=tcp",
-          username: "openrelayproject",
-          credential: "openrelayproject"
-        }
-      ]
-    }
-  };
-}
-
-// ==================== TẠO PHÒNG & VÀO PHÒNG ====================
+// ==================== TẠO PHÒNG (HOST) ====================
 function initHost() {
   const name = document.getElementById("my-name").value.trim() || "Chủ phòng";
   isHost = true;
-  setStatus("⏳ Đang tạo phòng...");
+  roomCode = "Q4-" + Math.random().toString(36).substring(2, 6).toUpperCase();
 
-  const code = "Q4-" + Math.random().toString(36).substring(2, 6).toUpperCase();
-  peer = new Peer(code, peerOpts());
+  document.getElementById("btn-create").disabled = true;
+  setStatus("⏳ Đang kết nối máy chủ đám mây...");
 
-  peer.on("open", (id) => {
-    myId = id;
-    state.players = [{ id, name, score: 0, pick: null }];
+  connectBroker(() => {
+    state = defaultState();
+    state.players = [{ id: myId, name, score: 0, pick: null }];
+
     document.getElementById("connect-controls").style.display = "none";
     document.getElementById("room-info-bar").style.display = "flex";
-    document.getElementById("lbl-room-id").innerText = id;
-    setStatus("✅ Đã tạo phòng! Gửi link cho 3 người bạn hoặc chọn đề rồi bấm Bắt Đầu.");
-    syncAll();
-  });
+    document.getElementById("lbl-room-id").innerText = roomCode;
+    document.getElementById("btn-start").style.display = "inline-block";
+    document.getElementById("btn-delete-room").style.display = "inline-block";
+    document.getElementById("btn-leave-room").style.display = "none";
+    document.getElementById("btn-create").disabled = false;
 
-  peer.on("connection", (conn) => {
-    conn.on("open", () => {
-      if (state.players.length >= 4) {
-        conn.send({ type: "FULL" });
-        setTimeout(() => conn.close(), 300);
-        return;
-      }
-      guestConns[conn.peer] = conn;
-    });
-    conn.on("data", (msg) => onHostData(conn.peer, msg));
-    conn.on("close", () => {
-      delete guestConns[conn.peer];
-      state.players = state.players.filter(p => p.id !== conn.peer);
-      syncAll();
-    });
+    setStatus("✅ Phòng trực tuyến đã sẵn sàng! Gửi link mời cho bạn bè ở bất kỳ đâu.");
+    publishState(true);
   });
-
-  peer.on("error", (e) => setStatus("❌ Lỗi mạng: " + e.type));
 }
 
+// ==================== VÀO PHÒNG (GUEST) ====================
 function initGuest() {
   const name = document.getElementById("my-name").value.trim() || ("Bạn " + Math.floor(Math.random()*90+10));
-  const code = document.getElementById("join-code").value.trim();
-  if (!code) return setStatus("⚠️ Hãy nhập Mã phòng của bạn bè!");
+  const rawCode = document.getElementById("join-code").value.trim().toUpperCase();
+  if (!rawCode) return setStatus("⚠️ Hãy nhập Mã phòng của bạn bè!");
 
   isHost = false;
-  setStatus("⏳ Đang kết nối tới phòng " + code + "...");
-  peer = new Peer(peerOpts());
+  roomCode = rawCode;
+  document.getElementById("btn-join").disabled = true;
+  setStatus("⏳ Đang tìm phòng " + roomCode + " trên máy chủ...");
 
-  peer.on("open", (id) => {
-    myId = id;
-    hostConn = peer.connect(code, { reliable: true });
-    hostConn.on("open", () => {
-      hostConn.send({ type: "JOIN", name });
-      document.getElementById("connect-controls").style.display = "none";
-      document.getElementById("room-info-bar").style.display = "flex";
-      document.getElementById("lbl-room-id").innerText = code;
-      document.getElementById("btn-start").style.display = "none"; // Chỉ Host bấm bắt đầu
-      setStatus("✅ Đã vào phòng! Bạn có thể chọn đề chung ở khung trên.");
-    });
-    hostConn.on("data", (msg) => {
-      if (msg.type === "FULL") { alert("Phòng đã đủ 4 người!"); location.reload(); }
-      if (msg.type === "STATE") { state = msg.state; renderUI(); }
-    });
-    hostConn.on("close", () => { alert("Chủ phòng đã thoát!"); location.reload(); });
+  connectBroker(() => {
+    let joined = false;
+
+    // Gửi yêu cầu xin vào phòng mỗi 1.5s cho đến khi Host phản hồi (tối đa 10s)
+    const sendJoinReq = () => {
+      if (joined) return;
+      sendAction({ type: "JOIN_REQ", id: myId, name });
+    };
+    sendJoinReq();
+    let attempts = 0;
+    joinRetryInterval = setInterval(() => {
+      attempts++;
+      if (joined) {
+        clearInterval(joinRetryInterval);
+      } else if (attempts >= 7) {
+        clearInterval(joinRetryInterval);
+        resetToHome("❌ Không tìm thấy phòng " + roomCode + " (Chủ phòng chưa mở hoặc đã xóa phòng).");
+      } else {
+        sendJoinReq();
+      }
+    }, 1500);
+
+    // Lắng nghe khi nhận được STATE đầu tiên có tên mình
+    window._onGuestStateChecked = (newState) => {
+      if (!joined && newState.players.some(p => p.id === myId)) {
+        joined = true;
+        clearInterval(joinRetryInterval);
+        document.getElementById("connect-controls").style.display = "none";
+        document.getElementById("room-info-bar").style.display = "flex";
+        document.getElementById("lbl-room-id").innerText = roomCode;
+        document.getElementById("btn-start").style.display = "none";
+        document.getElementById("btn-delete-room").style.display = "none";
+        document.getElementById("btn-leave-room").style.display = "inline-block";
+        document.getElementById("btn-join").disabled = false;
+        setStatus("✅ Đã kết nối vào phòng thành công! Bạn có thể chọn đề chung ở khung trên.");
+      }
+    };
+  });
+}
+
+function connectBroker(onReady) {
+  if (client) { try { client.end(true); } catch(e) {} }
+
+  client = mqtt.connect(BROKER_URL, {
+    clientId: "quiz_" + myId + "_" + Math.random().toString(16).slice(2, 6),
+    clean: true,
+    reconnectPeriod: 2000,
+    connectTimeout: 8000
   });
 
-  peer.on("error", () => setStatus("❌ Không tìm thấy phòng! Kiểm tra lại mã phòng."));
+  const topicState = TOPIC_PREFIX + roomCode + "/state";
+  const topicAction = TOPIC_PREFIX + roomCode + "/action";
+
+  client.on("connect", () => {
+    client.subscribe([topicState, topicAction], { qos: 1 }, (err) => {
+      if (!err) onReady();
+    });
+  });
+
+  client.on("message", (topic, payload) => {
+    let msg;
+    try { msg = JSON.parse(payload.toString()); } catch (e) { return; }
+
+    if (topic === topicState) {
+      if (msg.type === "ROOM_DELETED") {
+        if (!isHost) {
+          alert("Chủ phòng đã giải tán và xóa phòng!");
+          resetToHome("🗑️ Phòng đã bị xóa bởi Chủ phòng.");
+        }
+        return;
+      }
+      if (!isHost && msg.state) {
+        state = msg.state;
+        if (window._onGuestStateChecked) window._onGuestStateChecked(state);
+        renderUI();
+      }
+    } else if (topic === topicAction) {
+      if (msg.type === "KICK" && msg.targetId === myId && !isHost) {
+        alert("Chủ phòng đã mời bạn ra khỏi phòng!");
+        resetToHome("🚫 Bạn đã bị mời ra khỏi phòng.");
+        return;
+      }
+      if (isHost) {
+        handleHostAction(msg);
+      }
+    }
+  });
+
+  client.on("error", (err) => {
+    console.error("MQTT Error:", err);
+    document.getElementById("btn-create").disabled = false;
+    document.getElementById("btn-join").disabled = false;
+    setStatus("❌ Lỗi kết nối máy chủ. Hãy kiểm tra mạng và thử lại!");
+  });
 }
 
-function copyLink() {
-  const code = document.getElementById("lbl-room-id").innerText;
-  const link = `${location.origin}${location.pathname}?room=${encodeURIComponent(code)}`;
-  navigator.clipboard.writeText(link).then(() => setStatus("🔗 Đã copy link mời! Dán gửi cho bạn bè để vào thẳng phòng."));
+function publishState(retain = false) {
+  renderUI();
+  if (!isHost || !client || !client.connected) return;
+  const topicState = TOPIC_PREFIX + roomCode + "/state";
+  client.publish(topicState, JSON.stringify({ type: "SYNC", state }), { qos: 0, retain });
 }
 
-// ==================== XỬ LÝ ĐỒNG BỘ DỮ LIỆU ====================
-function onHostData(senderId, msg) {
-  if (msg.type === "JOIN") {
-    state.players.push({ id: senderId, name: msg.name, score: 0, pick: null });
-    syncAll();
+function sendAction(actionObj) {
+  if (!client || !client.connected) return;
+  const topicAction = TOPIC_PREFIX + roomCode + "/action";
+  client.publish(topicAction, JSON.stringify(actionObj), { qos: 1 });
+}
+
+// ==================== XỬ LÝ LOGIC PHÍA CHỦ PHÒNG ====================
+function handleHostAction(msg) {
+  if (msg.type === "JOIN_REQ") {
+    const exists = state.players.find(p => p.id === msg.id);
+    if (exists) {
+      publishState();
+      return;
+    }
+    if (state.players.length >= 4) {
+      sendAction({ type: "KICK", targetId: msg.id });
+      return;
+    }
+    state.players.push({ id: msg.id, name: msg.name, score: 0, pick: null });
+    publishState();
+  } else if (msg.type === "LEAVE" && msg.id !== myId) {
+    state.players = state.players.filter(p => p.id !== msg.id);
+    publishState();
   } else if (msg.type === "TOPIC") {
-    state.sharedTopic = msg.topic;
-    syncAll();
+    if (state.phase !== "PLAYING") {
+      state.sharedTopic = msg.topic;
+      publishState();
+    }
   } else if (msg.type === "PICK") {
     if (state.phase !== "PLAYING") return;
-    const p = state.players.find(x => x.id === senderId);
+    const p = state.players.find(x => x.id === msg.id);
     if (p && p.pick === null) {
       p.pick = msg.idx;
-      syncAll();
+      publishState();
       if (state.players.every(x => x.pick !== null)) {
         clearInterval(timerLoop);
-        setTimeout(revealRound, 350);
+        revealTimeout = setTimeout(revealRound, 350);
       }
     }
   }
 }
 
-function syncAll() {
-  renderUI();
+// ==================== QUYỀN CHỦ PHÒNG: ĐỔI TÊN, KICK, XÓA PHÒNG ====================
+function hostRenamePlayer(targetId) {
   if (!isHost) return;
-  Object.values(guestConns).forEach(c => { if (c.open) c.send({ type: "STATE", state }); });
+  const target = state.players.find(p => p.id === targetId);
+  if (!target) return;
+
+  const newName = prompt(`Nhập tên mới cho "${target.name}":`, target.name);
+  if (newName && newName.trim()) {
+    target.name = newName.trim().substring(0, 14);
+    publishState();
+    setStatus(`✏️ Đã đổi tên thành "${target.name}".`);
+  }
 }
 
-// ==================== CHỌN ĐỀ CHUNG TRÊN CÙNG 1 KHUNG ====================
+function hostKickPlayer(targetId) {
+  if (!isHost || targetId === myId) return;
+  const target = state.players.find(p => p.id === targetId);
+  if (!target) return;
+
+  if (!confirm(`Bạn có chắc muốn kick "${target.name}" khỏi phòng?`)) return;
+
+  sendAction({ type: "KICK", targetId });
+  state.players = state.players.filter(p => p.id !== targetId);
+  publishState();
+  setStatus(`🚫 Đã mời "${target.name}" ra khỏi phòng.`);
+}
+
+function deleteRoom() {
+  if (!isHost) return;
+  if (!confirm("Bạn có chắc muốn xóa phòng này và quay lại trang chính?")) return;
+
+  if (client && client.connected) {
+    const topicState = TOPIC_PREFIX + roomCode + "/state";
+    client.publish(topicState, JSON.stringify({ type: "ROOM_DELETED" }), { qos: 1, retain: false });
+  }
+  setTimeout(() => resetToHome("🗑️ Đã xóa phòng và quay lại trang chính."), 200);
+}
+
+function leaveRoom() {
+  if (isHost) return deleteRoom();
+  sendAction({ type: "LEAVE", id: myId });
+  setTimeout(() => resetToHome("🚪 Bạn đã rời khỏi phòng."), 150);
+}
+
+function resetToHome(statusMsg = "") {
+  clearInterval(timerLoop);
+  clearTimeout(revealTimeout);
+  clearInterval(joinRetryInterval);
+  window._onGuestStateChecked = null;
+
+  if (client) { try { client.end(true); } catch(e) {} client = null; }
+
+  isHost = false;
+  roomCode = null;
+  state = defaultState();
+
+  if (window.history.replaceState) {
+    window.history.replaceState({}, document.title, window.location.pathname);
+  }
+  document.getElementById("join-code").value = "";
+  document.getElementById("btn-create").disabled = false;
+  document.getElementById("btn-join").disabled = false;
+
+  document.getElementById("connect-controls").style.display = "flex";
+  document.getElementById("room-info-bar").style.display = "none";
+  document.getElementById("lbl-progress").innerText = "Chưa bắt đầu • 30 câu / 10 giây mỗi câu";
+  document.getElementById("lbl-timer").innerText = "⏱ 10.0s";
+  document.getElementById("lbl-timer").style.color = "#fbbf24";
+  document.getElementById("timer-fill").style.width = "100%";
+  document.getElementById("timer-fill").style.background = "#10b981";
+  document.getElementById("lbl-question").innerText = 'Bấm "Tạo Phòng" (hoặc nhập Mã phòng bạn bè gửi) rồi chọn chủ đề ở trên. Khi đủ người, Chủ phòng bấm "Bắt Đầu (30 Câu)" để cả 4 cùng thi!';
+  document.getElementById("explain-banner").style.display = "none";
+  document.getElementById("answers-grid").innerHTML = `
+    <button class="ans-btn" disabled><span class="ans-tag">A</span><span>Đáp án A</span></button>
+    <button class="ans-btn" disabled><span class="ans-tag">B</span><span>Đáp án B</span></button>
+    <button class="ans-btn" disabled><span class="ans-tag">C</span><span>Đáp án C</span></button>
+    <button class="ans-btn" disabled><span class="ans-tag">D</span><span>Đáp án D</span></button>
+  `;
+
+  renderUI();
+  setStatus(statusMsg);
+}
+
+function copyLink() {
+  const link = `${location.origin}${location.pathname}?room=${encodeURIComponent(roomCode)}`;
+  navigator.clipboard.writeText(link).then(() => setStatus("🔗 Đã copy link mời! Gửi cho bạn bè ở bất kỳ đâu để vào phòng ngay."));
+}
+
+// ==================== CHỌN ĐỀ CHUNG ====================
 function chooseTopic(topicName) {
   if (state.phase === "PLAYING") return;
-  if (!peer) {
+  if (!client || !client.connected) {
     state.sharedTopic = topicName;
     renderUI();
     return;
   }
   if (isHost) {
     state.sharedTopic = topicName;
-    syncAll();
-  } else if (hostConn && hostConn.open) {
-    hostConn.send({ type: "TOPIC", topic: topicName });
+    publishState();
+  } else {
+    sendAction({ type: "TOPIC", topic: topicName });
   }
 }
 
@@ -524,14 +687,13 @@ function startMatch() {
 
   let filtered = [];
   if (topic === "tất cả chủ đề") {
-    filtered = [...QUESTION_BANK];
+    filtered = [...QUESTION_BANK].sort(() => Math.random() - 0.5);
   } else {
     filtered = QUESTION_BANK.filter(item =>
       item.cat.toLowerCase().includes(topic) ||
       item.q.toLowerCase().includes(topic) ||
       topic.split(/\s+/).some(w => w.length > 2 && (item.cat.toLowerCase().includes(w) || item.q.toLowerCase().includes(w)))
     );
-    // Nếu chủ đề hẹp ít hơn 30 câu, bổ sung thêm các câu khác để đủ 30 câu
     const rest = QUESTION_BANK.filter(item => !filtered.includes(item)).sort(() => Math.random() - 0.5);
     filtered = [...filtered.sort(() => Math.random() - 0.5), ...rest];
   }
@@ -552,7 +714,7 @@ function nextQuestion() {
   state.timeLeft = 10.0;
   state.explainText = "";
   state.players.forEach(p => p.pick = null);
-  syncAll();
+  publishState();
 
   clearInterval(timerLoop);
   timerLoop = setInterval(() => {
@@ -561,7 +723,7 @@ function nextQuestion() {
       clearInterval(timerLoop);
       revealRound();
     } else {
-      syncAll();
+      publishState();
     }
   }, 200);
 }
@@ -573,13 +735,13 @@ function revealRound() {
     if (p.pick === cur.a) p.score += 10;
   });
   state.explainText = `✅ Đáp án đúng: ${["A","B","C","D"][cur.a]}. ${cur.opts[cur.a]} — ${cur.exp}`;
-  syncAll();
+  publishState();
 
-  setTimeout(() => {
+  revealTimeout = setTimeout(() => {
     state.qIndex++;
     if (state.qIndex >= 30) {
       state.phase = "END";
-      syncAll();
+      publishState();
     } else {
       nextQuestion();
     }
@@ -593,27 +755,25 @@ function pickAnswer(idx) {
 
   if (isHost) {
     me.pick = idx;
-    syncAll();
+    publishState();
     if (state.players.every(x => x.pick !== null)) {
       clearInterval(timerLoop);
-      setTimeout(revealRound, 350);
+      revealTimeout = setTimeout(revealRound, 350);
     }
-  } else if (hostConn && hostConn.open) {
+  } else {
     me.pick = idx;
     renderUI();
-    hostConn.send({ type: "PICK", idx });
+    sendAction({ type: "PICK", id: myId, idx });
   }
 }
 
-// ==================== VẼ GIAO DIỆN TRÊN CÙNG 1 KHUNG ====================
+// ==================== VẼ GIAO DIỆN ====================
 function renderUI() {
-  // Cập nhật thanh chủ đề chung
   document.getElementById("lbl-current-topic").innerText = state.sharedTopic;
   document.querySelectorAll(".chip").forEach(ch => {
     ch.classList.toggle("active", ch.innerText.toLowerCase().includes(state.sharedTopic.toLowerCase()));
   });
 
-  // Cập nhật câu hỏi & đáp án
   const qEl = document.getElementById("lbl-question");
   const grid = document.getElementById("answers-grid");
   const expEl = document.getElementById("explain-banner");
@@ -687,20 +847,33 @@ function renderPlayersRow() {
         st = `Tổng kết: ${p.score} điểm`;
       }
 
+      let adminControls = "";
+      if (isHost) {
+        adminControls = `
+          <div class="host-mini-btns">
+            <button class="mini-btn" title="Đổi tên người chơi" onclick="hostRenamePlayer('${p.id}')">✏️</button>
+            ${p.id !== myId ? `<button class="mini-btn kick" title="Kick khỏi phòng" onclick="hostKickPlayer('${p.id}')">❌</button>` : ""}
+          </div>
+        `;
+      }
+
       row.innerHTML += `
         <div class="p-card p${i}">
           <div class="p-top">
-            <span class="p-name">${esc(p.name)} ${p.id === myId ? "(Bạn)" : ""}</span>
+            <span class="p-name" title="${esc(p.name)}">${esc(p.name)} ${p.id === myId ? "(Bạn)" : ""}</span>
             <span class="p-score">${p.score}</span>
           </div>
-          <div class="p-state">${st}</div>
+          <div class="p-bottom">
+            <div class="p-state">${st}</div>
+            ${adminControls}
+          </div>
         </div>
       `;
     } else {
       row.innerHTML += `
         <div class="p-card" style="opacity:0.4;">
           <div class="p-top"><span class="p-name">Chỗ trống ${i + 1}</span><span class="p-score">-</span></div>
-          <div class="p-state">Chờ bạn bè vào link...</div>
+          <div class="p-bottom"><div class="p-state">Chờ bạn bè vào link...</div></div>
         </div>
       `;
     }
