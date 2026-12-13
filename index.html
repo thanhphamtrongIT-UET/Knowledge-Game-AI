@@ -3,8 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Ai Giỏi Hơn Thành</title>
-  <!-- Bản mqtt 4.3.7 gọn nhẹ, ổn định trên mọi trình duyệt PC & Mobile -->
+  <title>Đấu Trường Tri Thức 4 Người - Online Realtime</title>
   <script src="https://unpkg.com/mqtt@4.3.7/dist/mqtt.min.js"></script>
   <style>
     :root {
@@ -242,7 +241,7 @@
   <div class="main-frame">
     <!-- 1. THANH KẾT NỐI & QUẢN LÝ PHÒNG -->
     <div class="top-bar">
-      <div class="brand">⚡ Đấu Trường Tri Thức</div>
+      <div class="brand">⚡ Đấu Trường Tri Thức (4 Người Chung 1 Đề)</div>
       <div class="room-actions" id="connect-controls">
         <input type="text" id="my-name" placeholder="Tên của bạn..." style="width:130px;" maxlength="14" />
         <button class="btn-blue" id="btn-create" onclick="initHost()">Tạo Phòng</button>
@@ -347,10 +346,9 @@ const QUESTION_BANK = [
   { cat: "Khoa học", q: "Loài động vật nào chạy nhanh nhất trên cạn?", opts: ["Sư tử", "Báo săn (Cheetah)", "Linh dương", "Ngựa vằn"], a: 1, exp: "Báo săn có thể đạt tốc độ 110–120 km/h." }
 ];
 
-// ==================== KẾT NỐI ĐỒNG NHẤT 1 ĐIỂM HẸN DUY NHẤT ====================
-// Sử dụng EMQX WSS qua cổng 8084 (chuẩn TLS/HTTPS) để tất cả mọi máy (gần hay xa) đều vào chung 1 trạm
+// ==================== KẾT NỐI ĐỒNG NHẤT QOS 1 & TÁCH KÊNH GỬI/NHẬN ====================
 const BROKER_URL = "wss://broker.emqx.io:8084/mqtt";
-const TOPIC_PREFIX = "uet-quiz4-live-v4/";
+const TOPIC_PREFIX = "uet-quiz4-v5-2026/";
 
 let client = null;
 let roomCode = null;
@@ -380,26 +378,30 @@ window.addEventListener("DOMContentLoaded", () => {
   const r = urlParams.get("room");
   if (r) {
     document.getElementById("join-code").value = r.trim().toUpperCase();
+    setStatus("💡 Đã nhận diện mã phòng từ link mời! Hãy nhập tên rồi bấm 'Vào Phòng'.");
   }
   renderPlayersRow();
 });
 
-// ==================== KẾT NỐI BROKER CHUNG ====================
+// ==================== KẾT NỐI BROKER ====================
 function connectSingleBroker(onConnected) {
   if (client) { try { client.end(true); } catch(e) {} }
 
   setStatus("⏳ Đang kết nối tới máy chủ trực tuyến...");
   client = mqtt.connect(BROKER_URL, {
-    clientId: "q4_" + myId + "_" + Math.random().toString(16).slice(2, 6),
+    clientId: "q4_" + myId + "_" + Math.random().toString(16).slice(2, 7),
     clean: true,
     reconnectPeriod: 1500,
     connectTimeout: 10000
   });
 
-  const topicRoom = TOPIC_PREFIX + roomCode;
+  // Tách 2 kênh riêng biệt để không bị nghẽn khi 4 người gửi cùng lúc
+  const topicSync = TOPIC_PREFIX + roomCode + "/sync";
+  const topicCmd  = TOPIC_PREFIX + roomCode + "/cmd";
 
   client.on("connect", () => {
-    client.subscribe(topicRoom, { qos: 0 }, (err) => {
+    const subTopic = isHost ? topicCmd : topicSync;
+    client.subscribe(subTopic, { qos: 1 }, (err) => {
       if (!err) {
         onConnected();
       } else {
@@ -409,33 +411,27 @@ function connectSingleBroker(onConnected) {
   });
 
   client.on("message", (topic, payload) => {
-    if (topic !== topicRoom) return;
     let msg;
     try { msg = JSON.parse(payload.toString()); } catch (e) { return; }
 
-    // Bỏ qua gói tin do chính mình tự phát ra
-    if (msg.senderId === myId) return;
-
-    if (msg.type === "ROOM_DELETED") {
-      if (!isHost) {
+    if (isHost && topic === topicCmd) {
+      handleHostReceive(msg);
+    } else if (!isHost && topic === topicSync) {
+      if (msg.type === "ROOM_DELETED") {
         alert("Chủ phòng đã giải tán và xóa phòng!");
         resetToHome("🗑️ Phòng đã bị xóa bởi Chủ phòng.");
+        return;
       }
-      return;
-    }
-
-    if (msg.type === "KICK" && msg.targetId === myId && !isHost) {
-      alert("Chủ phòng đã mời bạn ra khỏi phòng!");
-      resetToHome("🚫 Bạn đã bị mời ra khỏi phòng.");
-      return;
-    }
-
-    if (isHost) {
-      handleHostReceive(msg);
-    } else if (msg.type === "SYNC" && msg.state) {
-      state = msg.state;
-      if (window._onGuestSynced) window._onGuestSynced(state);
-      renderUI();
+      if (msg.type === "KICK" && msg.targetId === myId) {
+        alert("Chủ phòng đã mời bạn ra khỏi phòng!");
+        resetToHome("🚫 Bạn đã bị mời ra khỏi phòng.");
+        return;
+      }
+      if (msg.type === "SYNC" && msg.state) {
+        state = msg.state;
+        if (window._onGuestSynced) window._onGuestSynced(state);
+        renderUI();
+      }
     }
   });
 
@@ -444,16 +440,19 @@ function connectSingleBroker(onConnected) {
   });
 }
 
-function sendPacket(obj) {
-  if (!client || !client.connected || !roomCode) return;
-  const topicRoom = TOPIC_PREFIX + roomCode;
-  client.publish(topicRoom, JSON.stringify({ ...obj, senderId: myId }), { qos: 0 });
-}
-
+// Host phát trạng thái xuống cho tất cả Guest (QoS 1 đảm bảo tới đủ cả 3 bạn)
 function publishState() {
   renderUI();
-  if (!isHost) return;
-  sendPacket({ type: "SYNC", state });
+  if (!isHost || !client || !client.connected || !roomCode) return;
+  const topicSync = TOPIC_PREFIX + roomCode + "/sync";
+  client.publish(topicSync, JSON.stringify({ type: "SYNC", state }), { qos: 1 });
+}
+
+// Guest gửi lệnh lên cho Host (QoS 1 đảm bảo không rớt gói)
+function sendCmdToHost(obj) {
+  if (!client || !client.connected || !roomCode) return;
+  const topicCmd = TOPIC_PREFIX + roomCode + "/cmd";
+  client.publish(topicCmd, JSON.stringify({ ...obj, senderId: myId }), { qos: 1 });
 }
 
 // ==================== TẠO PHÒNG (HOST) ====================
@@ -478,16 +477,16 @@ function initHost() {
     document.getElementById("btn-create").disabled = false;
     document.getElementById("btn-join").disabled = false;
 
-    setStatus(`✅ Phòng ${roomCode} đã mở! Gửi mã hoặc link mời cho bạn bè ngay.`);
+    setStatus(`✅ Phòng ${roomCode} đã mở! Tối đa 4 người cùng thi.`);
     publishState();
 
-    // Nhịp tim mỗi 2 giây để đảm bảo người chơi mới vào luôn nhận được trạng thái phòng ngay lập tức
+    // Nhịp tim mỗi 2.5 giây đồng bộ trạng thái phòng cho tất cả thành viên
     clearInterval(hostHeartbeat);
     hostHeartbeat = setInterval(() => {
       if (isHost && client && client.connected) {
-        sendPacket({ type: "SYNC", state });
+        publishState();
       }
-    }, 2000);
+    }, 2500);
   });
 }
 
@@ -518,12 +517,12 @@ function initGuest() {
         document.getElementById("btn-leave-room").style.display = "inline-block";
         document.getElementById("btn-create").disabled = false;
         document.getElementById("btn-join").disabled = false;
-        setStatus(`✅ Đã vào phòng ${roomCode} thành công! Bạn có thể chọn đề chung ở trên.`);
+        setStatus(`✅ Đã vào phòng ${roomCode} thành công! (${cloudState.players.length}/4 người)`);
       }
     };
 
-    // Gửi yêu cầu xin vào phòng mỗi 1 giây cho đến khi Chủ phòng xác nhận
-    sendPacket({ type: "JOIN_REQ", id: myId, name });
+    // Gửi yêu cầu xin vào phòng mỗi 1.2 giây cho đến khi Host xác nhận
+    sendCmdToHost({ type: "JOIN_REQ", id: myId, name });
     let tries = 0;
     joinRetryInterval = setInterval(() => {
       tries++;
@@ -533,21 +532,31 @@ function initGuest() {
         clearInterval(joinRetryInterval);
         resetToHome(`❌ Không thấy phản hồi từ phòng ${roomCode} (Hãy kiểm tra mã phòng hoặc nhắc Chủ phòng giữ tab mở).`);
       } else {
-        sendPacket({ type: "JOIN_REQ", id: myId, name });
+        sendCmdToHost({ type: "JOIN_REQ", id: myId, name });
       }
-    }, 1000);
+    }, 1200);
   });
 }
 
 // ==================== XỬ LÝ PHÍA CHỦ PHÒNG ====================
 function handleHostReceive(msg) {
   if (msg.type === "JOIN_REQ") {
+    // 1. Nếu đúng ID này đã ở trong phòng -> chỉ cần gửi lại SYNC
     if (state.players.some(p => p.id === msg.id)) {
       publishState();
       return;
     }
+    // 2. Nếu có người chơi trùng tên (do F5 hoặc rớt mạng vào lại) -> cập nhật lại ID mới cho họ, không chiếm thêm slot
+    const sameNameGuest = state.players.find(p => p.id !== myId && p.name.toLowerCase() === msg.name.toLowerCase());
+    if (sameNameGuest) {
+      sameNameGuest.id = msg.id;
+      publishState();
+      return;
+    }
+    // 3. Kiểm tra giới hạn tối đa 4 người
     if (state.players.length >= 4) {
-      sendPacket({ type: "KICK", targetId: msg.id });
+      const topicSync = TOPIC_PREFIX + roomCode + "/sync";
+      client.publish(topicSync, JSON.stringify({ type: "KICK", targetId: msg.id }), { qos: 1 });
       return;
     }
     state.players.push({ id: msg.id, name: msg.name, score: 0, pick: null });
@@ -595,7 +604,10 @@ function hostKickPlayer(targetId) {
 
   if (!confirm(`Bạn có chắc muốn kick "${target.name}" khỏi phòng?`)) return;
 
-  sendPacket({ type: "KICK", targetId });
+  if (client && client.connected) {
+    const topicSync = TOPIC_PREFIX + roomCode + "/sync";
+    client.publish(topicSync, JSON.stringify({ type: "KICK", targetId }), { qos: 1 });
+  }
   state.players = state.players.filter(p => p.id !== targetId);
   publishState();
   setStatus(`🚫 Đã mời "${target.name}" ra khỏi phòng.`);
@@ -605,13 +617,16 @@ function deleteRoom() {
   if (!isHost) return;
   if (!confirm("Bạn có chắc muốn xóa phòng này và quay lại trang chính?")) return;
 
-  sendPacket({ type: "ROOM_DELETED" });
-  setTimeout(() => resetToHome("🗑️ Đã xóa phòng và quay lại trang chính."), 200);
+  if (client && client.connected) {
+    const topicSync = TOPIC_PREFIX + roomCode + "/sync";
+    client.publish(topicSync, JSON.stringify({ type: "ROOM_DELETED" }), { qos: 1 });
+  }
+  setTimeout(() => resetToHome("🗑️ Đã xóa phòng và quay lại trang chính."), 250);
 }
 
 function leaveRoom() {
   if (isHost) return deleteRoom();
-  sendPacket({ type: "LEAVE", id: myId });
+  sendCmdToHost({ type: "LEAVE", id: myId });
   setTimeout(() => resetToHome("🚪 Bạn đã rời khỏi phòng."), 150);
 }
 
@@ -672,7 +687,7 @@ function chooseTopic(topicName) {
     state.sharedTopic = topicName;
     publishState();
   } else {
-    sendPacket({ type: "TOPIC", topic: topicName });
+    sendCmdToHost({ type: "TOPIC", topic: topicName });
   }
 }
 
@@ -766,7 +781,7 @@ function pickAnswer(idx) {
   } else {
     me.pick = idx;
     renderUI();
-    sendPacket({ type: "PICK", id: myId, idx });
+    sendCmdToHost({ type: "PICK", id: myId, idx });
   }
 }
 
