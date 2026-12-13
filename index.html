@@ -3,8 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Ai Giỏi Hơn Thành</title>
-  <script src="https://unpkg.com/mqtt@4.3.7/dist/mqtt.min.js"></script>
+  <title> Ai Giỏi Hơn Thành </title>
   <style>
     :root {
       --bg: #0b1120;
@@ -241,7 +240,7 @@
   <div class="main-frame">
     <!-- 1. THANH KẾT NỐI & QUẢN LÝ PHÒNG -->
     <div class="top-bar">
-      <div class="brand">⚡ Đấu Trường Tri Thức </div>
+      <div class="brand">⚡ Đấu Trường Tri Thức v6 (4 Người Chung 1 Đề)</div>
       <div class="room-actions" id="connect-controls">
         <input type="text" id="my-name" placeholder="Tên của bạn..." style="width:130px;" maxlength="14" />
         <button class="btn-blue" id="btn-create" onclick="initHost()">Tạo Phòng</button>
@@ -305,7 +304,9 @@
     <div class="status-line" id="status-line"></div>
   </div>
 
-<script>
+<script type="module">
+import { joinRoom, selfId } from 'https://esm.sh/trystero@0.20.0/torrent';
+
 // ==================== KHO DỮ LIỆU CÂU HỎI ĐA LĨNH VỰC ====================
 const QUESTION_BANK = [
   { cat: "Bóng đá", q: "Đội tuyển quốc gia nào vô địch FIFA World Cup nhiều lần nhất lịch sử?", opts: ["Đức", "Brazil", "Argentina", "Ý"], a: 1, exp: "Brazil giữ kỷ lục với 5 lần vô địch World Cup." },
@@ -346,14 +347,20 @@ const QUESTION_BANK = [
   { cat: "Khoa học", q: "Loài động vật nào chạy nhanh nhất trên cạn?", opts: ["Sư tử", "Báo săn (Cheetah)", "Linh dương", "Ngựa vằn"], a: 1, exp: "Báo săn có thể đạt tốc độ 110–120 km/h." }
 ];
 
-// ==================== KẾT NỐI ĐỒNG NHẤT QOS 1 & TÁCH KÊNH GỬI/NHẬN ====================
-const BROKER_URL = "wss://broker.emqx.io:8084/mqtt";
-const TOPIC_PREFIX = "uet-quiz4-v5-2026/";
+// ==================== QUẢN LÝ PHÒNG QUA TRYSTERO (WEBTORRENT GLOBAL TRACKERS) ====================
+const APP_ID = 'uet-knowledge-game-ai-2026';
+const TURN_SERVERS = [
+  { urls: "stun:stun.l.google.com:19302" },
+  { urls: "stun:stun1.l.google.com:19302" },
+  { urls: "turn:openrelay.metered.ca:80", username: "openrelayproject", credential: "openrelayproject" },
+  { urls: "turn:openrelay.metered.ca:443?transport=tcp", username: "openrelayproject", credential: "openrelayproject" }
+];
 
-let client = null;
+let room = null;
+let sendSync = null;
+let sendCmd = null;
 let roomCode = null;
 let isHost = false;
-let myId = "U-" + Math.random().toString(36).substring(2, 9);
 let timerLoop = null;
 let revealTimeout = null;
 let joinRetryInterval = null;
@@ -378,190 +385,169 @@ window.addEventListener("DOMContentLoaded", () => {
   const r = urlParams.get("room");
   if (r) {
     document.getElementById("join-code").value = r.trim().toUpperCase();
-    setStatus("💡 Đã nhận diện mã phòng từ link mời! Hãy nhập tên rồi bấm 'Vào Phòng'.");
+    setStatus("💡 Đã điền mã phòng từ link mời! Nhập tên của bạn rồi bấm 'Vào Phòng'.");
   }
   renderPlayersRow();
 });
 
-// ==================== KẾT NỐI BROKER ====================
-function connectSingleBroker(onConnected) {
-  if (client) { try { client.end(true); } catch(e) {} }
+function setupRoomNetwork(code) {
+  if (room) { try { room.leave(); } catch(e) {} }
+  roomCode = code;
 
-  setStatus("⏳ Đang kết nối tới máy chủ trực tuyến...");
-  client = mqtt.connect(BROKER_URL, {
-    clientId: "q4_" + myId + "_" + Math.random().toString(16).slice(2, 7),
-    clean: true,
-    reconnectPeriod: 1500,
-    connectTimeout: 10000
-  });
+  room = joinRoom({
+    appId: APP_ID,
+    rtcConfig: { iceServers: TURN_SERVERS }
+  }, code);
 
-  // Tách 2 kênh riêng biệt để không bị nghẽn khi 4 người gửi cùng lúc
-  const topicSync = TOPIC_PREFIX + roomCode + "/sync";
-  const topicCmd  = TOPIC_PREFIX + roomCode + "/cmd";
+  const [pubSync, onSync] = room.makeAction('sync');
+  const [pubCmd, onCmd] = room.makeAction('cmd');
+  sendSync = pubSync;
+  sendCmd = pubCmd;
 
-  client.on("connect", () => {
-    const subTopic = isHost ? topicCmd : topicSync;
-    client.subscribe(subTopic, { qos: 1 }, (err) => {
-      if (!err) {
-        onConnected();
-      } else {
-        setStatus("❌ Lỗi đăng ký kênh phòng: " + err.message);
-      }
-    });
-  });
-
-  client.on("message", (topic, payload) => {
-    let msg;
-    try { msg = JSON.parse(payload.toString()); } catch (e) { return; }
-
-    if (isHost && topic === topicCmd) {
-      handleHostReceive(msg);
-    } else if (!isHost && topic === topicSync) {
-      if (msg.type === "ROOM_DELETED") {
-        alert("Chủ phòng đã giải tán và xóa phòng!");
-        resetToHome("🗑️ Phòng đã bị xóa bởi Chủ phòng.");
-        return;
-      }
-      if (msg.type === "KICK" && msg.targetId === myId) {
-        alert("Chủ phòng đã mời bạn ra khỏi phòng!");
-        resetToHome("🚫 Bạn đã bị mời ra khỏi phòng.");
-        return;
-      }
-      if (msg.type === "SYNC" && msg.state) {
-        state = msg.state;
-        if (window._onGuestSynced) window._onGuestSynced(state);
-        renderUI();
-      }
+  // Nhận dữ liệu từ Host (dành cho Guest)
+  onSync((msg, peerId) => {
+    if (isHost) return;
+    if (msg.type === "ROOM_DELETED") {
+      alert("Chủ phòng đã giải tán và xóa phòng!");
+      resetToHome("🗑️ Phòng đã bị xóa bởi Chủ phòng.");
+      return;
+    }
+    if (msg.type === "KICK" && msg.targetId === selfId) {
+      alert("Chủ phòng đã mời bạn ra khỏi phòng!");
+      resetToHome("🚫 Bạn đã bị mời ra khỏi phòng.");
+      return;
+    }
+    if (msg.type === "SYNC" && msg.state) {
+      state = msg.state;
+      if (window._onGuestSynced) window._onGuestSynced(state);
+      renderUI();
     }
   });
 
-  client.on("error", (err) => {
-    console.warn("MQTT warning:", err);
+  // Nhận lệnh từ Guest (dành cho Host)
+  onCmd((msg, peerId) => {
+    if (!isHost) return;
+    handleHostReceive({ ...msg, id: peerId });
+  });
+
+  // Khi có thiết bị mới bắt tay thành công trên mạng
+  room.onPeerJoin((peerId) => {
+    if (isHost) {
+      // Gửi ngay trạng thái phòng hiện tại cho người mới kết nối
+      sendSync({ type: "SYNC", state }, peerId);
+    } else {
+      // Guest tự động gửi yêu cầu xin vào phòng ngay khi thấy peer
+      const name = document.getElementById("my-name").value.trim() || ("Bạn " + selfId.slice(0, 4));
+      sendCmd({ type: "JOIN_REQ", name });
+    }
+  });
+
+  // Khi có người ngắt kết nối hẳn (tắt tab/mất mạng)
+  room.onPeerLeave((peerId) => {
+    if (isHost) {
+      const before = state.players.length;
+      state.players = state.players.filter(p => p.id !== peerId);
+      if (state.players.length !== before) {
+        publishState();
+      }
+    }
   });
 }
 
-// Host phát trạng thái xuống cho tất cả Guest (QoS 1 đảm bảo tới đủ cả 3 bạn)
 function publishState() {
   renderUI();
-  if (!isHost || !client || !client.connected || !roomCode) return;
-  const topicSync = TOPIC_PREFIX + roomCode + "/sync";
-  client.publish(topicSync, JSON.stringify({ type: "SYNC", state }), { qos: 1 });
-}
-
-// Guest gửi lệnh lên cho Host (QoS 1 đảm bảo không rớt gói)
-function sendCmdToHost(obj) {
-  if (!client || !client.connected || !roomCode) return;
-  const topicCmd = TOPIC_PREFIX + roomCode + "/cmd";
-  client.publish(topicCmd, JSON.stringify({ ...obj, senderId: myId }), { qos: 1 });
+  if (!isHost || !sendSync) return;
+  sendSync({ type: "SYNC", state });
 }
 
 // ==================== TẠO PHÒNG (HOST) ====================
-function initHost() {
+window.initHost = function() {
   const name = document.getElementById("my-name").value.trim() || "Chủ phòng";
   isHost = true;
-  roomCode = "Q4-" + Math.random().toString(36).substring(2, 6).toUpperCase();
+  const code = "Q4-" + Math.random().toString(36).substring(2, 6).toUpperCase();
 
-  document.getElementById("btn-create").disabled = true;
-  document.getElementById("btn-join").disabled = true;
+  setupRoomNetwork(code);
 
-  connectSingleBroker(() => {
-    state = defaultState();
-    state.players = [{ id: myId, name, score: 0, pick: null }];
+  state = defaultState();
+  state.players = [{ id: selfId, name, score: 0, pick: null }];
 
-    document.getElementById("connect-controls").style.display = "none";
-    document.getElementById("room-info-bar").style.display = "flex";
-    document.getElementById("lbl-room-id").innerText = roomCode;
-    document.getElementById("btn-start").style.display = "inline-block";
-    document.getElementById("btn-delete-room").style.display = "inline-block";
-    document.getElementById("btn-leave-room").style.display = "none";
-    document.getElementById("btn-create").disabled = false;
-    document.getElementById("btn-join").disabled = false;
+  document.getElementById("connect-controls").style.display = "none";
+  document.getElementById("room-info-bar").style.display = "flex";
+  document.getElementById("lbl-room-id").innerText = code;
+  document.getElementById("btn-start").style.display = "inline-block";
+  document.getElementById("btn-delete-room").style.display = "inline-block";
+  document.getElementById("btn-leave-room").style.display = "none";
 
-    setStatus(`✅ Phòng ${roomCode} đã mở! Tối đa 4 người cùng thi.`);
-    publishState();
+  setStatus(`✅ Phòng ${code} đã mở! Tối đa 4 người cùng tham gia.`);
+  publishState();
 
-    // Nhịp tim mỗi 2.5 giây đồng bộ trạng thái phòng cho tất cả thành viên
-    clearInterval(hostHeartbeat);
-    hostHeartbeat = setInterval(() => {
-      if (isHost && client && client.connected) {
-        publishState();
-      }
-    }, 2500);
-  });
-}
+  clearInterval(hostHeartbeat);
+  hostHeartbeat = setInterval(() => {
+    if (isHost && sendSync) {
+      sendSync({ type: "SYNC", state });
+    }
+  }, 2000);
+};
 
 // ==================== VÀO PHÒNG (GUEST) ====================
-function initGuest() {
+window.initGuest = function() {
   const name = document.getElementById("my-name").value.trim() || ("Bạn " + Math.floor(Math.random()*90+10));
   const rawCode = document.getElementById("join-code").value.trim().toUpperCase();
   if (!rawCode) return setStatus("⚠️ Hãy nhập Mã phòng của bạn bè!");
 
   isHost = false;
-  roomCode = rawCode;
   document.getElementById("btn-create").disabled = true;
   document.getElementById("btn-join").disabled = true;
+  setStatus(`⏳ Đang tìm và kết nối tới phòng ${rawCode}...`);
 
-  connectSingleBroker(() => {
-    setStatus(`📡 Đã nối máy chủ, đang xin vào phòng ${roomCode}...`);
-    let joined = false;
+  setupRoomNetwork(rawCode);
 
-    window._onGuestSynced = (cloudState) => {
-      if (!joined && cloudState.players.some(p => p.id === myId)) {
-        joined = true;
-        clearInterval(joinRetryInterval);
-        document.getElementById("connect-controls").style.display = "none";
-        document.getElementById("room-info-bar").style.display = "flex";
-        document.getElementById("lbl-room-id").innerText = roomCode;
-        document.getElementById("btn-start").style.display = "none";
-        document.getElementById("btn-delete-room").style.display = "none";
-        document.getElementById("btn-leave-room").style.display = "inline-block";
-        document.getElementById("btn-create").disabled = false;
-        document.getElementById("btn-join").disabled = false;
-        setStatus(`✅ Đã vào phòng ${roomCode} thành công! (${cloudState.players.length}/4 người)`);
-      }
-    };
+  let joined = false;
+  window._onGuestSynced = (cloudState) => {
+    if (!joined && cloudState.players.some(p => p.id === selfId)) {
+      joined = true;
+      clearInterval(joinRetryInterval);
+      document.getElementById("connect-controls").style.display = "none";
+      document.getElementById("room-info-bar").style.display = "flex";
+      document.getElementById("lbl-room-id").innerText = rawCode;
+      document.getElementById("btn-start").style.display = "none";
+      document.getElementById("btn-delete-room").style.display = "none";
+      document.getElementById("btn-leave-room").style.display = "inline-block";
+      document.getElementById("btn-create").disabled = false;
+      document.getElementById("btn-join").disabled = false;
+      setStatus(`✅ Đã vào phòng ${rawCode} thành công! (${cloudState.players.length}/4 người)`);
+    }
+  };
 
-    // Gửi yêu cầu xin vào phòng mỗi 1.2 giây cho đến khi Host xác nhận
-    sendCmdToHost({ type: "JOIN_REQ", id: myId, name });
-    let tries = 0;
-    joinRetryInterval = setInterval(() => {
-      tries++;
-      if (joined) {
-        clearInterval(joinRetryInterval);
-      } else if (tries >= 10) {
-        clearInterval(joinRetryInterval);
-        resetToHome(`❌ Không thấy phản hồi từ phòng ${roomCode} (Hãy kiểm tra mã phòng hoặc nhắc Chủ phòng giữ tab mở).`);
-      } else {
-        sendCmdToHost({ type: "JOIN_REQ", id: myId, name });
-      }
-    }, 1200);
-  });
-}
+  sendCmd({ type: "JOIN_REQ", name });
+  let tries = 0;
+  joinRetryInterval = setInterval(() => {
+    tries++;
+    if (joined) {
+      clearInterval(joinRetryInterval);
+    } else if (tries >= 12) {
+      clearInterval(joinRetryInterval);
+      resetToHome(`❌ Không tìm thấy phòng ${rawCode} (Chủ phòng đã đóng tab hoặc sai mã phòng).`);
+    } else {
+      sendCmd({ type: "JOIN_REQ", name });
+    }
+  }, 1000);
+};
 
 // ==================== XỬ LÝ PHÍA CHỦ PHÒNG ====================
 function handleHostReceive(msg) {
   if (msg.type === "JOIN_REQ") {
-    // 1. Nếu đúng ID này đã ở trong phòng -> chỉ cần gửi lại SYNC
     if (state.players.some(p => p.id === msg.id)) {
-      publishState();
+      sendSync({ type: "SYNC", state }, msg.id);
       return;
     }
-    // 2. Nếu có người chơi trùng tên (do F5 hoặc rớt mạng vào lại) -> cập nhật lại ID mới cho họ, không chiếm thêm slot
-    const sameNameGuest = state.players.find(p => p.id !== myId && p.name.toLowerCase() === msg.name.toLowerCase());
-    if (sameNameGuest) {
-      sameNameGuest.id = msg.id;
-      publishState();
-      return;
-    }
-    // 3. Kiểm tra giới hạn tối đa 4 người
     if (state.players.length >= 4) {
-      const topicSync = TOPIC_PREFIX + roomCode + "/sync";
-      client.publish(topicSync, JSON.stringify({ type: "KICK", targetId: msg.id }), { qos: 1 });
+      sendSync({ type: "KICK", targetId: msg.id }, msg.id);
       return;
     }
     state.players.push({ id: msg.id, name: msg.name, score: 0, pick: null });
     publishState();
-  } else if (msg.type === "LEAVE" && msg.id !== myId) {
+  } else if (msg.type === "LEAVE" && msg.id !== selfId) {
     state.players = state.players.filter(p => p.id !== msg.id);
     publishState();
   } else if (msg.type === "TOPIC") {
@@ -583,8 +569,8 @@ function handleHostReceive(msg) {
   }
 }
 
-// ==================== QUYỀN CHỦ PHÒNG: ĐỔI TÊN, KICK, XÓA PHÒNG ====================
-function hostRenamePlayer(targetId) {
+// ==================== QUYỀN CHỦ PHÒNG ====================
+window.hostRenamePlayer = function(targetId) {
   if (!isHost) return;
   const target = state.players.find(p => p.id === targetId);
   if (!target) return;
@@ -595,40 +581,34 @@ function hostRenamePlayer(targetId) {
     publishState();
     setStatus(`✏️ Đã đổi tên thành "${target.name}".`);
   }
-}
+};
 
-function hostKickPlayer(targetId) {
-  if (!isHost || targetId === myId) return;
+window.hostKickPlayer = function(targetId) {
+  if (!isHost || targetId === selfId) return;
   const target = state.players.find(p => p.id === targetId);
   if (!target) return;
 
   if (!confirm(`Bạn có chắc muốn kick "${target.name}" khỏi phòng?`)) return;
 
-  if (client && client.connected) {
-    const topicSync = TOPIC_PREFIX + roomCode + "/sync";
-    client.publish(topicSync, JSON.stringify({ type: "KICK", targetId }), { qos: 1 });
-  }
+  if (sendSync) sendSync({ type: "KICK", targetId }, targetId);
   state.players = state.players.filter(p => p.id !== targetId);
   publishState();
   setStatus(`🚫 Đã mời "${target.name}" ra khỏi phòng.`);
-}
+};
 
-function deleteRoom() {
+window.deleteRoom = function() {
   if (!isHost) return;
   if (!confirm("Bạn có chắc muốn xóa phòng này và quay lại trang chính?")) return;
 
-  if (client && client.connected) {
-    const topicSync = TOPIC_PREFIX + roomCode + "/sync";
-    client.publish(topicSync, JSON.stringify({ type: "ROOM_DELETED" }), { qos: 1 });
-  }
-  setTimeout(() => resetToHome("🗑️ Đã xóa phòng và quay lại trang chính."), 250);
-}
+  if (sendSync) sendSync({ type: "ROOM_DELETED" });
+  setTimeout(() => resetToHome("🗑️ Đã xóa phòng và quay lại trang chính."), 200);
+};
 
-function leaveRoom() {
-  if (isHost) return deleteRoom();
-  sendCmdToHost({ type: "LEAVE", id: myId });
+window.leaveRoom = function() {
+  if (isHost) return window.deleteRoom();
+  if (sendCmd) sendCmd({ type: "LEAVE" });
   setTimeout(() => resetToHome("🚪 Bạn đã rời khỏi phòng."), 150);
-}
+};
 
 function resetToHome(statusMsg = "") {
   clearInterval(timerLoop);
@@ -637,8 +617,9 @@ function resetToHome(statusMsg = "") {
   clearInterval(hostHeartbeat);
   window._onGuestSynced = null;
 
-  if (client) { try { client.end(true); } catch(e) {} client = null; }
-
+  if (room) { try { room.leave(); } catch(e) {} room = null; }
+  sendSync = null;
+  sendCmd = null;
   isHost = false;
   roomCode = null;
   state = defaultState();
@@ -670,15 +651,15 @@ function resetToHome(statusMsg = "") {
   setStatus(statusMsg);
 }
 
-function copyLink() {
+window.copyLink = function() {
   const link = `${location.origin}${location.pathname}?room=${encodeURIComponent(roomCode)}`;
   navigator.clipboard.writeText(link).then(() => setStatus("🔗 Đã copy link mời! Gửi cho bạn bè để vào phòng ngay."));
-}
+};
 
 // ==================== CHỌN ĐỀ CHUNG ====================
-function chooseTopic(topicName) {
+window.chooseTopic = function(topicName) {
   if (state.phase === "PLAYING") return;
-  if (!client || !client.connected) {
+  if (!room) {
     state.sharedTopic = topicName;
     renderUI();
     return;
@@ -686,20 +667,20 @@ function chooseTopic(topicName) {
   if (isHost) {
     state.sharedTopic = topicName;
     publishState();
-  } else {
-    sendCmdToHost({ type: "TOPIC", topic: topicName });
+  } else if (sendCmd) {
+    sendCmd({ type: "TOPIC", topic: topicName });
   }
-}
+};
 
-function searchTopic() {
+window.searchTopic = function() {
   const val = document.getElementById("custom-topic-input").value.trim();
   if (!val) return;
-  chooseTopic(val);
+  window.chooseTopic(val);
   setStatus(`🔍 Đã đặt đề thi chung cho cả phòng: "${val}"`);
-}
+};
 
 // ==================== BẮT ĐẦU TRẬN ĐẤU 30 CÂU ====================
-function startMatch() {
+window.startMatch = function() {
   if (!isHost) return;
   const topic = state.sharedTopic.toLowerCase();
 
@@ -725,7 +706,7 @@ function startMatch() {
   state.qIndex = 0;
   state.players.forEach(p => { p.score = 0; p.pick = null; });
   nextQuestion();
-}
+};
 
 function nextQuestion() {
   state.phase = "PLAYING";
@@ -766,9 +747,9 @@ function revealRound() {
   }, 3000);
 }
 
-function pickAnswer(idx) {
+window.pickAnswer = function(idx) {
   if (state.phase !== "PLAYING") return;
-  const me = state.players.find(p => p.id === myId);
+  const me = state.players.find(p => p.id === selfId);
   if (!me || me.pick !== null) return;
 
   if (isHost) {
@@ -778,12 +759,12 @@ function pickAnswer(idx) {
       clearInterval(timerLoop);
       revealTimeout = setTimeout(revealRound, 350);
     }
-  } else {
+  } else if (sendCmd) {
     me.pick = idx;
     renderUI();
-    sendCmdToHost({ type: "PICK", id: myId, idx });
+    sendCmd({ type: "PICK", idx });
   }
-}
+};
 
 // ==================== VẼ GIAO DIỆN ====================
 function renderUI() {
@@ -808,7 +789,7 @@ function renderUI() {
     fillEl.style.background = state.timeLeft <= 3 ? "#ef4444" : "#10b981";
 
     qEl.innerText = cur.q;
-    const me = state.players.find(p => p.id === myId);
+    const me = state.players.find(p => p.id === selfId);
     const myPick = me ? me.pick : null;
 
     grid.innerHTML = "";
@@ -870,7 +851,7 @@ function renderPlayersRow() {
         adminControls = `
           <div class="host-mini-btns">
             <button class="mini-btn" title="Đổi tên người chơi" onclick="hostRenamePlayer('${p.id}')">✏️</button>
-            ${p.id !== myId ? `<button class="mini-btn kick" title="Kick khỏi phòng" onclick="hostKickPlayer('${p.id}')">❌</button>` : ""}
+            ${p.id !== selfId ? `<button class="mini-btn kick" title="Kick khỏi phòng" onclick="hostKickPlayer('${p.id}')">❌</button>` : ""}
           </div>
         `;
       }
@@ -878,7 +859,7 @@ function renderPlayersRow() {
       row.innerHTML += `
         <div class="p-card p${i}">
           <div class="p-top">
-            <span class="p-name" title="${esc(p.name)}">${esc(p.name)} ${p.id === myId ? "(Bạn)" : ""}</span>
+            <span class="p-name" title="${esc(p.name)}">${esc(p.name)} ${p.id === selfId ? "(Bạn)" : ""}</span>
             <span class="p-score">${p.score}</span>
           </div>
           <div class="p-bottom">
