@@ -3,909 +3,690 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>GAME Ai Giỏi Hơn Thành</title>
-  <!-- PeerJS cho kết nối P2P Online không cần Server -->
+  <title>Đấu Trường Tri Thức 4 Người - Chung 1 Đề</title>
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
   <style>
     :root {
-      --bg: #0f172a;
-      --surface: #1e293b;
-      --surface-light: #334155;
+      --bg: #0b1120;
+      --panel: #151f32;
+      --panel-2: #1e293b;
+      --border: #334155;
       --primary: #3b82f6;
-      --primary-hover: #2563eb;
       --success: #10b981;
-      --danger: #ef4444;
       --warning: #f59e0b;
+      --danger: #ef4444;
       --text: #f8fafc;
       --muted: #94a3b8;
-      --p1: #3b82f6;
-      --p2: #ec4899;
-      --p3: #10b981;
-      --p4: #f59e0b;
+      --c0: #3b82f6;
+      --c1: #ec4899;
+      --c2: #10b981;
+      --c3: #f59e0b;
     }
-
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; }
     body {
-      background: radial-gradient(circle at top, #1e293b 0%, #090d16 100%);
+      background: var(--bg);
       color: var(--text);
       min-height: 100vh;
       display: flex;
       justify-content: center;
       align-items: center;
-      padding: 16px;
+      padding: 12px;
     }
 
-    .container {
+    /* KHUNG CHÍNH DUY NHẤT */
+    .main-frame {
       width: 100%;
-      max-width: 960px;
-      background: rgba(30, 41, 59, 0.85);
-      backdrop-filter: blur(12px);
-      border: 1px solid rgba(255, 255, 255, 0.1);
-      border-radius: 20px;
-      padding: 24px;
-      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
-    }
-
-    h1 { text-align: center; font-size: 1.8rem; margin-bottom: 6px; background: linear-gradient(90deg, #60a5fa, #f472b6, #fbbf24); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
-    .subtitle { text-align: center; color: var(--muted); font-size: 0.9rem; margin-bottom: 24px; }
-
-    .screen { display: none; }
-    .screen.active { display: block; animation: fadeIn 0.3s ease; }
-    @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
-
-    .card {
-      background: var(--surface);
-      border: 1px solid rgba(255,255,255,0.08);
-      border-radius: 14px;
+      max-width: 1050px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 18px;
       padding: 18px;
-      margin-bottom: 16px;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.6);
     }
 
-    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-    @media (max-width: 680px) { .grid-2 { grid-template-columns: 1fr; } }
-
-    label { display: block; font-size: 0.85rem; color: var(--muted); margin-bottom: 6px; font-weight: 600; }
-    input, select {
-      width: 100%;
-      padding: 11px 14px;
-      border-radius: 10px;
-      border: 1px solid var(--surface-light);
-      background: #0f172a;
-      color: var(--text);
-      font-size: 0.95rem;
-      outline: none;
-      margin-bottom: 12px;
-    }
-    input:focus { border-color: var(--primary); }
-
-    button {
-      width: 100%;
-      padding: 12px 16px;
-      border: none;
-      border-radius: 10px;
-      font-size: 0.95rem;
-      font-weight: 700;
-      cursor: pointer;
-      transition: all 0.15s;
-      color: white;
-    }
-    button:disabled { opacity: 0.5; cursor: not-allowed; }
-    .btn-primary { background: var(--primary); }
-    .btn-primary:hover:not(:disabled) { background: var(--primary-hover); }
-    .btn-success { background: var(--success); }
-    .btn-success:hover:not(:disabled) { background: #059669; }
-    .btn-warning { background: var(--warning); color: #0f172a; }
-    .btn-outline { background: transparent; border: 1px solid var(--surface-light); color: var(--text); }
-    .btn-outline:hover:not(:disabled) { background: var(--surface-light); }
-
-    /* Lobby Styles */
-    .room-banner {
+    /* THANH TOP: PHÒNG & LINK MỜI */
+    .top-bar {
       display: flex;
       flex-wrap: wrap;
       justify-content: space-between;
       align-items: center;
-      gap: 12px;
-      background: #0f172a;
-      padding: 14px 18px;
-      border-radius: 12px;
-      border: 1px dashed var(--primary);
-      margin-bottom: 18px;
-    }
-    .room-code { font-family: monospace; font-size: 1.2rem; color: #60a5fa; font-weight: bold; }
-    .player-slot {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
       gap: 10px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 14px;
+    }
+    .brand { font-size: 1.25rem; font-weight: 800; color: #60a5fa; }
+    .room-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+    input, button {
+      padding: 8px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 0.9rem;
+      outline: none;
+    }
+    input:focus { border-color: var(--primary); }
+    button { cursor: pointer; font-weight: 700; transition: 0.15s; border: none; }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-blue { background: var(--primary); color: #fff; }
+    .btn-blue:hover:not(:disabled) { background: #2563eb; }
+    .btn-green { background: var(--success); color: #fff; }
+    .btn-green:hover:not(:disabled) { background: #059669; }
+    .btn-amber { background: var(--warning); color: #0f172a; }
+    .btn-ghost { background: var(--panel-2); border: 1px solid var(--border); color: var(--text); }
+    .btn-ghost:hover:not(:disabled) { background: #293548; }
+
+    /* THANH CHỌN ĐỀ CHUNG CHO CẢ 4 NGƯỜI */
+    .topic-bar {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
       padding: 12px;
-      border-radius: 12px;
-      background: #0f172a;
+      margin-bottom: 14px;
+    }
+    .topic-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
       margin-bottom: 10px;
-      border-left: 5px solid var(--muted);
     }
-    .player-slot.p0 { border-left-color: var(--p1); }
-    .player-slot.p1 { border-left-color: var(--p2); }
-    .player-slot.p2 { border-left-color: var(--p3); }
-    .player-slot.p3 { border-left-color: var(--p4); }
+    .topic-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+    .chip {
+      padding: 6px 12px;
+      border-radius: 99px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .chip.active { background: var(--primary); border-color: #60a5fa; color: #fff; }
+    .search-row { display: flex; gap: 8px; }
+    .search-row input { flex: 1; }
 
-    .badge {
-      padding: 3px 8px;
-      border-radius: 6px;
-      font-size: 0.75rem;
-      font-weight: 700;
-      background: var(--surface-light);
-    }
-
-    /* Game Screen */
-    .scoreboard {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 10px;
-      margin-bottom: 16px;
-    }
-    @media (max-width: 640px) { .scoreboard { grid-template-columns: repeat(2, 1fr); } }
-    .score-card {
-      background: #0f172a;
-      padding: 10px 12px;
-      border-radius: 12px;
-      border-top: 4px solid var(--muted);
-      text-align: center;
+    /* KHU VỰC CÂU HỎI TRUNG TÂM */
+    .arena-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+      margin-bottom: 14px;
       position: relative;
     }
-    .score-card.p0 { border-top-color: var(--p1); }
-    .score-card.p1 { border-top-color: var(--p2); }
-    .score-card.p2 { border-top-color: var(--p3); }
-    .score-card.p3 { border-top-color: var(--p4); }
-    .score-name { font-size: 0.85rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .score-pts { font-size: 1.4rem; font-weight: 800; margin: 2px 0; }
-    .score-status { font-size: 0.75rem; color: var(--muted); min-height: 16px; }
-
-    .timer-wrap {
+    .arena-meta {
       display: flex;
-      align-items: center;
       justify-content: space-between;
-      margin-bottom: 8px;
+      align-items: center;
       font-weight: 700;
+      font-size: 0.9rem;
+      margin-bottom: 8px;
     }
-    .timer-bar-bg {
+    .timer-track {
       width: 100%;
-      height: 10px;
-      background: #0f172a;
+      height: 8px;
+      background: var(--panel-2);
       border-radius: 99px;
       overflow: hidden;
-      margin-bottom: 18px;
+      margin-bottom: 14px;
     }
-    .timer-bar-fill {
+    .timer-fill {
       height: 100%;
       width: 100%;
-      background: linear-gradient(90deg, #10b981, #3b82f6);
+      background: var(--success);
       transition: width 0.2s linear;
     }
-
-    .question-box {
-      background: #0f172a;
-      padding: 20px;
-      border-radius: 14px;
-      margin-bottom: 16px;
-      border: 1px solid rgba(255,255,255,0.08);
-    }
-    .q-topic {
-      display: inline-block;
-      background: rgba(59, 130, 246, 0.2);
-      color: #60a5fa;
-      padding: 4px 10px;
-      border-radius: 99px;
-      font-size: 0.78rem;
+    .question-title {
+      font-size: 1.2rem;
       font-weight: 700;
-      margin-bottom: 10px;
+      line-height: 1.45;
+      margin-bottom: 14px;
+      min-height: 54px;
     }
-    .q-text { font-size: 1.2rem; font-weight: 700; line-height: 1.45; }
 
-    .options-grid {
+    /* 4 ĐÁP ÁN CHUNG */
+    .answers-grid {
       display: grid;
       grid-template-columns: 1fr 1fr;
-      gap: 12px;
+      gap: 10px;
     }
-    @media (max-width: 600px) { .options-grid { grid-template-columns: 1fr; } }
+    @media (max-width: 640px) { .answers-grid { grid-template-columns: 1fr; } }
 
-    .opt-btn {
-      background: var(--surface);
-      border: 2px solid var(--surface-light);
+    .ans-btn {
+      background: var(--panel);
+      border: 2px solid var(--border);
+      padding: 12px 14px;
+      border-radius: 10px;
       text-align: left;
-      padding: 14px 16px;
-      border-radius: 12px;
-      font-size: 0.98rem;
+      font-size: 0.95rem;
       font-weight: 600;
       display: flex;
       align-items: center;
       gap: 10px;
+      color: var(--text);
     }
-    .opt-btn:hover:not(:disabled) { border-color: var(--primary); background: #263349; }
-    .opt-btn.selected { border-color: var(--warning); background: rgba(245, 158, 11, 0.15); }
-    .opt-btn.correct { border-color: var(--success) !important; background: rgba(16, 185, 129, 0.25) !important; }
-    .opt-btn.wrong { border-color: var(--danger) !important; background: rgba(239, 68, 68, 0.2) !important; opacity: 0.7; }
+    .ans-btn:hover:not(:disabled) { border-color: var(--primary); background: #1c283e; }
+    .ans-btn.my-pick { border-color: var(--warning); background: rgba(245, 158, 11, 0.15); }
+    .ans-btn.is-correct { border-color: var(--success) !important; background: rgba(16, 185, 129, 0.25) !important; }
+    .ans-btn.is-wrong { border-color: var(--danger) !important; background: rgba(239, 68, 68, 0.2) !important; opacity: 0.65; }
 
-    .opt-letter {
-      width: 28px; height: 28px; border-radius: 8px;
-      background: #0f172a; display: inline-flex;
+    .ans-tag {
+      width: 26px; height: 26px; border-radius: 6px;
+      background: var(--bg); display: inline-flex;
       align-items: center; justify-content: center;
       font-weight: 800; flex-shrink: 0;
     }
 
-    .explain-box {
-      margin-top: 14px;
-      padding: 12px 16px;
-      border-radius: 10px;
-      background: rgba(16, 185, 129, 0.12);
+    .explain-banner {
+      margin-top: 12px;
+      padding: 10px 14px;
+      border-radius: 8px;
+      background: rgba(16, 185, 129, 0.14);
       border-left: 4px solid var(--success);
-      font-size: 0.9rem;
+      font-size: 0.88rem;
       display: none;
     }
 
-    .status-toast {
+    /* 4 Ô NGƯỜI CHƠI NẰM NGAY BÊN DƯỚI TRONG CÙNG 1 KHUNG */
+    .players-row {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+    }
+    @media (max-width: 720px) { .players-row { grid-template-columns: repeat(2, 1fr); } }
+
+    .p-card {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-top: 4px solid var(--muted);
+      border-radius: 12px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .p-card.p0 { border-top-color: var(--c0); }
+    .p-card.p1 { border-top-color: var(--c1); }
+    .p-card.p2 { border-top-color: var(--c2); }
+    .p-card.p3 { border-top-color: var(--c3); }
+
+    .p-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+    .p-name { font-weight: 700; font-size: 0.92rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .p-score { font-size: 1.35rem; font-weight: 800; color: #fbbf24; }
+    .p-state { font-size: 0.8rem; color: var(--muted); margin-top: 4px; }
+
+    .status-line {
       text-align: center;
-      color: #fbbf24;
-      font-size: 0.88rem;
+      font-size: 0.84rem;
+      color: #60a5fa;
       margin-top: 10px;
-      min-height: 20px;
+      min-height: 18px;
     }
   </style>
 </head>
 <body>
-  <div class="container">
-    <h1>⚡ ĐẤU TRƯỜNG TRI THỨC ONLINE</h1>
-    <p class="subtitle">4 Người Chơi Trực Tuyến • Mỗi Người Chọn 1 Chủ Đề • 30 Câu / 10 Giây</p>
-
-    <!-- MÀN HÌNH 1: KẾT NỐI -->
-    <div id="screen-home" class="screen active">
-      <div class="card">
-        <label>Tên hiển thị của bạn</label>
-        <input type="text" id="input-name" placeholder="Nhập tên của bạn (VD: Minh, Lan...)" maxlength="16" />
+  <div class="main-frame">
+    <!-- 1. THANH KẾT NỐI PHÒNG -->
+    <div class="top-bar">
+      <div class="brand">⚡ Đấu Trường Tri Thức (4 Người Chung 1 Đề)</div>
+      <div class="room-actions" id="connect-controls">
+        <input type="text" id="my-name" placeholder="Tên của bạn..." style="width:130px;" maxlength="14" />
+        <button class="btn-blue" onclick="initHost()">Tạo Phòng</button>
+        <input type="text" id="join-code" placeholder="Mã phòng..." style="width:125px;" />
+        <button class="btn-green" onclick="initGuest()">Vào Phòng</button>
       </div>
-
-      <div class="grid-2">
-        <div class="card">
-          <h3 style="margin-bottom:8px;">👑 Tạo Phòng Mới (Host)</h3>
-          <p style="font-size:0.85rem; color:var(--muted); margin-bottom:14px;">
-            Tạo phòng và gửi link mời cho tối đa 3 người bạn cùng tham gia.
-          </p>
-          <button class="btn-primary" id="btn-create-room" onclick="createRoom()">Tạo Phòng Ngay</button>
-        </div>
-
-        <div class="card">
-          <h3 style="margin-bottom:8px;">🎮 Tham Gia Phòng (Guest)</h3>
-          <label>Mã phòng từ bạn bè</label>
-          <input type="text" id="input-room-id" placeholder="Dán mã phòng vào đây..." />
-          <button class="btn-success" id="btn-join-room" onclick="joinRoom()">Vào Phòng</button>
-        </div>
-      </div>
-      <div class="status-toast" id="home-status"></div>
-    </div>
-
-    <!-- MÀN HÌNH 2: SẢNH CHỜ & CHỌN ĐỀ -->
-    <div id="screen-lobby" class="screen">
-      <div class="room-banner">
-        <div>
-          <div style="font-size:0.8rem; color:var(--muted);">MÃ PHÒNG CỦA BẠN:</div>
-          <div class="room-code" id="display-room-id">Đang tạo...</div>
-        </div>
-        <div style="display:flex; gap:8px;">
-          <button class="btn-outline" style="width:auto;" onclick="copyInviteLink()">🔗 Copy Link Mời</button>
-        </div>
-      </div>
-
-      <div class="card">
-        <h3 style="margin-bottom:12px;">👥 Danh sách người chơi & Chủ đề đề xuất (Tối đa 4 người)</h3>
-        <div id="lobby-players-list"></div>
-
-        <div style="margin-top:16px; padding-top:14px; border-top:1px solid var(--surface-light);">
-          <label>🎯 Nhập chủ đề câu hỏi bạn muốn đóng góp vào bộ đề 30 câu:</label>
-          <div style="display:flex; gap:8px;">
-            <input type="text" id="input-my-topic" placeholder="VD: Bóng đá World Cup, Địa danh Việt Nam, Nhạc K-Pop, Văn hóa Nhật..." style="margin-bottom:0;" />
-            <button class="btn-warning" style="width:auto; white-space:nowrap;" onclick="submitMyTopic()">Chốt Đề</button>
-          </div>
-        </div>
-      </div>
-
-      <!-- Khu vực cấu hình AI (Chỉ Host thấy) -->
-      <div class="card" id="host-controls" style="display:none;">
-        <h3 style="margin-bottom:8px;">🤖 Tùy chọn tạo bộ 30 câu hỏi</h3>
-        <p style="font-size:0.83rem; color:var(--muted); margin-bottom:10px;">
-          Nếu có <b>Gemini API Key</b> (miễn phí tại Google AI Studio), AI sẽ tự động soạn 30 câu hỏi mới tinh theo đúng các chủ đề mọi người vừa nhập. Nếu để trống, hệ thống sẽ tự động trộn 30 câu từ kho dữ liệu đa lĩnh vực có sẵn!
-        </p>
-        <input type="password" id="input-api-key" placeholder="Dán Gemini API Key (Không bắt buộc - để trống vẫn chơi bình thường)" />
-        <button class="btn-success" id="btn-start-game" onclick="hostStartGame()">🚀 Bắt Đầu Ván Đấu (30 Câu)</button>
-      </div>
-
-      <div class="status-toast" id="lobby-status"></div>
-    </div>
-
-    <!-- MÀN HÌNH 3: ĐANG CHƠI -->
-    <div id="screen-game" class="screen">
-      <div class="scoreboard" id="game-scoreboard"></div>
-
-      <div class="timer-wrap">
-        <span id="q-counter">Câu 1 / 30</span>
-        <span id="timer-text" style="color:#fbbf24;">⏱ 10.0s</span>
-      </div>
-      <div class="timer-bar-bg">
-        <div class="timer-bar-fill" id="timer-bar"></div>
-      </div>
-
-      <div class="question-box">
-        <div class="q-topic" id="q-topic">Chủ đề</div>
-        <div class="q-text" id="q-text">Đang tải câu hỏi...</div>
-      </div>
-
-      <div class="options-grid" id="options-grid"></div>
-      <div class="explain-box" id="explain-box"></div>
-    </div>
-
-    <!-- MÀN HÌNH 4: KẾT QUẢ CHUNG CUỘC -->
-    <div id="screen-result" class="screen">
-      <div class="card" style="text-align:center;">
-        <h2 style="font-size:1.6rem; margin-bottom:6px;">🏆 BẢNG XẾP HẠNG CHUNG CUỘC</h2>
-        <p style="color:var(--muted); margin-bottom:20px;">Hoàn thành 30 câu hỏi tri thức!</p>
-        <div id="final-ranking" style="text-align:left; margin-bottom:20px;"></div>
-        <button class="btn-primary" id="btn-back-lobby" onclick="backToLobby()">🔄 Chơi Ván Mới (Chọn Đề Khác)</button>
+      <div class="room-actions" id="room-info-bar" style="display:none;">
+        <span style="font-size:0.85rem; color:var(--muted);">Mã phòng: <strong id="lbl-room-id" style="color:#60a5fa; font-family:monospace;"></strong></span>
+        <button class="btn-ghost" onclick="copyLink()">🔗 Copy Link Mời Bạn</button>
+        <button class="btn-green" id="btn-start" onclick="startMatch()">▶ Bắt Đầu (30 Câu)</button>
       </div>
     </div>
+
+    <!-- 2. KHUNG CHỌN CHỦ ĐỀ CHUNG (AI CŨNG CHỌN ĐƯỢC TRÊN CÙNG 1 KHUNG) -->
+    <div class="topic-bar">
+      <div class="topic-header">
+        <span style="font-size:0.88rem; font-weight:700;">📚 Đề thi chung hiện tại: <span id="lbl-current-topic" style="color:#fbbf24;">Tất cả chủ đề (Trộn ngẫu nhiên)</span></span>
+        <span style="font-size:0.78rem; color:var(--muted);">Bất kỳ ai chọn chủ đề đều cập nhật cho cả 4 người</span>
+      </div>
+      <div class="topic-chips" id="topic-chips">
+        <span class="chip active" onclick="chooseTopic('Tất cả chủ đề')">🌐 Tất cả</span>
+        <span class="chip" onclick="chooseTopic('Bóng đá')">⚽ Bóng đá</span>
+        <span class="chip" onclick="chooseTopic('Địa danh thế giới')">🗺️ Địa danh & Du lịch</span>
+        <span class="chip" onclick="chooseTopic('Văn hóa & Ẩm thực')">🏮 Văn hóa & Ẩm thực</span>
+        <span class="chip" onclick="chooseTopic('Âm nhạc')">🎵 Âm nhạc</span>
+        <span class="chip" onclick="chooseTopic('Khoa học')">🔬 Khoa học</span>
+      </div>
+      <div class="search-row">
+        <input type="text" id="custom-topic-input" placeholder="Hoặc gõ từ khóa tìm đề riêng (VD: World Cup, Việt Nam, Nhật Bản, K-Pop...)" />
+        <button class="btn-amber" onclick="searchTopic()">🔍 Chọn Đề Này</button>
+      </div>
+    </div>
+
+    <!-- 3. KHUNG HIỂN THỊ CÂU HỎI & 4 ĐÁP ÁN -->
+    <div class="arena-box">
+      <div class="arena-meta">
+        <span id="lbl-progress">Chưa bắt đầu • 30 câu / 10 giây mỗi câu</span>
+        <span id="lbl-timer" style="color:#fbbf24;">⏱ 10.0s</span>
+      </div>
+      <div class="timer-track"><div class="timer-fill" id="timer-fill"></div></div>
+
+      <div class="question-title" id="lbl-question">
+        Bấm "Tạo Phòng" (hoặc nhập Mã phòng bạn bè gửi) rồi chọn chủ đề ở trên. Khi đủ người, Chủ phòng bấm "Bắt Đầu (30 Câu)" để cả 4 cùng thi!
+      </div>
+
+      <div class="answers-grid" id="answers-grid">
+        <button class="ans-btn" disabled><span class="ans-tag">A</span><span>Đáp án A</span></button>
+        <button class="ans-btn" disabled><span class="ans-tag">B</span><span>Đáp án B</span></button>
+        <button class="ans-btn" disabled><span class="ans-tag">C</span><span>Đáp án C</span></button>
+        <button class="ans-btn" disabled><span class="ans-tag">D</span><span>Đáp án D</span></button>
+      </div>
+
+      <div class="explain-banner" id="explain-banner"></div>
+    </div>
+
+    <!-- 4. KHUNG 4 NGƯỜI CHƠI TRỰC TIẾP BÊN DƯỚI -->
+    <div class="players-row" id="players-row"></div>
+
+    <div class="status-line" id="status-line"></div>
   </div>
 
 <script>
-// ==================== KHO CÂU HỎI DỰ PHÒNG ĐA CHỦ ĐỀ (60+ CÂU) ====================
-const BUILTIN_QUESTIONS = [
+// ==================== KHO DỮ LIỆU CÂU HỎI ĐA LĨNH VỰC ====================
+const QUESTION_BANK = [
   // Bóng đá
-  { topic: "Bóng đá", q: "Đội tuyển quốc gia nào vô địch FIFA World Cup nhiều lần nhất lịch sử?", opts: ["Đức", "Brazil", "Argentina", "Ý"], a: 1, exp: "Brazil giữ kỷ lục với 5 lần vô địch (1958, 1962, 1970, 1994, 2002)." },
-  { topic: "Bóng đá", q: "Cầu thủ nào giành nhiều Quả bóng vàng (Ballon d'Or) nhất tính đến năm 2024?", opts: ["Cristiano Ronaldo", "Lionel Messi", "Michel Platini", "Johan Cruyff"], a: 1, exp: "Lionel Messi sở hữu kỷ lục 8 Quả bóng vàng." },
-  { topic: "Bóng đá", q: "Sân vận động Old Trafford là sân nhà của câu lạc bộ nào?", opts: ["Liverpool", "Arsenal", "Manchester United", "Chelsea"], a: 2, exp: "Old Trafford (Nhà hát của những giấc mơ) là sân nhà của Man Utd." },
-  { topic: "Bóng đá", q: "Quốc gia nào đăng cai vòng chung kết World Cup 2022?", opts: ["Nga", "Qatar", "Nhật Bản", "Pháp"], a: 1, exp: "Qatar là quốc gia Trung Đông đầu tiên tổ chức World Cup vào năm 2022." },
-  { topic: "Bóng đá", q: "Biệt danh 'Cơn lốc màu da cam' thuộc về đội tuyển bóng đá nước nào?", opts: ["Bỉ", "Hà Lan", "Tây Ban Nha", "Thụy Điển"], a: 1, exp: "Đội tuyển Hà Lan nổi tiếng với trang phục màu cam truyền thống." },
-  { topic: "Bóng đá", q: "Việt Nam lần đầu tiên vô địch AFF Cup vào năm nào?", opts: ["1998", "2008", "2018", "2020"], a: 1, exp: "Việt Nam vô địch AFF Suzuki Cup 2008 sau cú đánh đầu lịch sử của Lê Công Vinh." },
-  { topic: "Bóng đá", q: "Trong bóng đá, một cầu thủ nhận bao nhiêu thẻ vàng trong cùng trận thì bị truất quyền thi đấu?", opts: ["1 thẻ", "2 thẻ", "3 thẻ", "4 thẻ"], a: 1, exp: "2 thẻ vàng trong một trận tương đương 1 thẻ đỏ gián tiếp." },
-  { topic: "Bóng đá", q: "Câu lạc bộ nào vô địch UEFA Champions League nhiều lần nhất?", opts: ["AC Milan", "Bayern Munich", "Real Madrid", "Liverpool"], a: 2, exp: "Real Madrid là ông vua Champions League với 15 chức vô địch." },
+  { cat: "Bóng đá", q: "Đội tuyển quốc gia nào vô địch FIFA World Cup nhiều lần nhất lịch sử?", opts: ["Đức", "Brazil", "Argentina", "Ý"], a: 1, exp: "Brazil giữ kỷ lục với 5 lần vô địch World Cup." },
+  { cat: "Bóng đá", q: "Cầu thủ nào giành nhiều Quả bóng vàng (Ballon d'Or) nhất lịch sử?", opts: ["Cristiano Ronaldo", "Lionel Messi", "Michel Platini", "Johan Cruyff"], a: 1, exp: "Lionel Messi sở hữu 8 Quả bóng vàng." },
+  { cat: "Bóng đá", q: "Sân vận động Old Trafford là sân nhà của câu lạc bộ nào?", opts: ["Liverpool", "Arsenal", "Manchester United", "Chelsea"], a: 2, exp: "Old Trafford là sân nhà của Manchester United." },
+  { cat: "Bóng đá", q: "Quốc gia nào đăng cai vòng chung kết World Cup 2022?", opts: ["Nga", "Qatar", "Nhật Bản", "Pháp"], a: 1, exp: "Qatar là nước chủ nhà của World Cup 2022." },
+  { cat: "Bóng đá", q: "Biệt danh 'Cơn lốc màu da cam' thuộc về đội tuyển nước nào?", opts: ["Bỉ", "Hà Lan", "Tây Ban Nha", "Thụy Điển"], a: 1, exp: "Đội tuyển Hà Lan nổi tiếng với sắc áo cam truyền thống." },
+  { cat: "Bóng đá", q: "Việt Nam lần đầu tiên vô địch AFF Cup vào năm nào?", opts: ["1998", "2008", "2018", "2020"], a: 1, exp: "Việt Nam vô địch AFF Cup 2008 sau bàn thắng của Lê Công Vinh." },
+  { cat: "Bóng đá", q: "Câu lạc bộ nào vô địch UEFA Champions League nhiều lần nhất?", opts: ["AC Milan", "Bayern Munich", "Real Madrid", "Liverpool"], a: 2, exp: "Real Madrid giữ kỷ lục 15 chức vô địch C1/Champions League." },
+  { cat: "Bóng đá", q: "World Cup 2026 được đồng tổ chức bởi 3 quốc gia nào?", opts: ["Mỹ, Canada, Mexico", "Anh, Pháp, Đức", "Nhật Bản, Hàn Quốc, Trung Quốc", "Tây Ban Nha, Bồ Đào Nha, Ý"], a: 0, exp: "World Cup 2026 diễn ra tại Bắc Mỹ: Mỹ, Canada và Mexico." },
 
-  // Du lịch & Địa danh thế giới
-  { topic: "Địa danh", q: "Tháp Eiffel nằm ở thành phố nào của nước Pháp?", opts: ["Lyon", "Marseille", "Paris", "Nice"], a: 2, exp: "Tháp Eiffel là biểu tượng nổi tiếng của thủ đô Paris." },
-  { topic: "Địa danh", q: "Quần thể di tích Machu Picchu thuộc quốc gia Nam Mỹ nào?", opts: ["Brazil", "Peru", "Chile", "Colombia"], a: 1, exp: "Machu Picchu là thành cổ của người Inca nằm trên dãy Andes, Peru." },
-  { topic: "Địa danh", q: "Eo biển nào ngăn cách châu Á và châu Mỹ tại điểm hẹp nhất?", opts: ["Eo biển Malacca", "Eo biển Bering", "Eo biển Gibraltar", "Eo biển Hormuz"], a: 1, exp: "Eo biển Bering nằm giữa Nga (châu Á) và Alaska (Mỹ)." },
-  { topic: "Địa danh", q: "Tòa nhà cao nhất thế giới hiện nay (Burj Khalifa) nằm ở đâu?", opts: ["Ả Rập Xê Út", "UAE (Dubai)", "Trung Quốc", "Mỹ"], a: 1, exp: "Burj Khalifa cao 828m tọa lạc tại Dubai, Các Tiểu vương quốc Ả Rập Thống nhất." },
-  { topic: "Địa danh", q: "Vịnh Hạ Long của Việt Nam nằm ở tỉnh nào?", opts: ["Hải Phòng", "Quảng Ninh", "Thanh Hóa", "Ninh Bình"], a: 1, exp: "Vịnh Hạ Long thuộc tỉnh Quảng Ninh, là Di sản Thiên nhiên Thế giới." },
-  { topic: "Địa danh", q: "Đấu trường La Mã Colosseum nằm ở thành phố nào?", opts: ["Venice", "Milan", "Rome", "Florence"], a: 2, exp: "Colosseum nằm ngay trung tâm thủ đô Rome, nước Ý." },
-  { topic: "Địa danh", q: "Quốc gia nào có diện tích lớn nhất thế giới?", opts: ["Canada", "Trung Quốc", "Mỹ", "Nga"], a: 3, exp: "Liên bang Nga có diện tích hơn 17 triệu km², lớn nhất thế giới." },
-  { topic: "Địa danh", q: "Kim tự tháp Giza nằm ở vùng ngoại ô thủ đô nào của Ai Cập?", opts: ["Alexandria", "Cairo", "Luxor", "Giza"], a: 1, exp: "Quần thể Kim tự tháp Giza nằm ngay sát thủ đô Cairo." },
+  // Địa danh thế giới
+  { cat: "Địa danh thế giới", q: "Tháp Eiffel nằm ở thành phố nào của nước Pháp?", opts: ["Lyon", "Marseille", "Paris", "Nice"], a: 2, exp: "Tháp Eiffel nằm tại thủ đô Paris." },
+  { cat: "Địa danh thế giới", q: "Quần thể di tích cổ Machu Picchu thuộc quốc gia Nam Mỹ nào?", opts: ["Brazil", "Peru", "Chile", "Colombia"], a: 1, exp: "Machu Picchu thuộc đất nước Peru." },
+  { cat: "Địa danh thế giới", q: "Tòa nhà cao nhất thế giới hiện nay (Burj Khalifa) nằm ở đâu?", opts: ["Ả Rập Xê Út", "UAE (Dubai)", "Trung Quốc", "Mỹ"], a: 1, exp: "Burj Khalifa cao 828m tọa lạc tại Dubai, UAE." },
+  { cat: "Địa danh thế giới", q: "Vịnh Hạ Long của Việt Nam thuộc tỉnh nào?", opts: ["Hải Phòng", "Quảng Ninh", "Thanh Hóa", "Ninh Bình"], a: 1, exp: "Vịnh Hạ Long nằm ở tỉnh Quảng Ninh." },
+  { cat: "Địa danh thế giới", q: "Đấu trường La Mã Colosseum nằm ở thành phố nào?", opts: ["Venice", "Milan", "Rome", "Florence"], a: 2, exp: "Colosseum nằm ở trung tâm thủ đô Rome, Ý." },
+  { cat: "Địa danh thế giới", q: "Quốc gia nào có diện tích lãnh thổ lớn nhất thế giới?", opts: ["Canada", "Trung Quốc", "Mỹ", "Nga"], a: 3, exp: "Liên bang Nga có diện tích hơn 17 triệu km²." },
+  { cat: "Địa danh thế giới", q: "Kim tự tháp Giza nằm ở vùng ngoại ô thủ đô nào của Ai Cập?", opts: ["Alexandria", "Cairo", "Luxor", "Aswan"], a: 1, exp: "Quần thể Giza nằm ngay sát thủ đô Cairo." },
+  { cat: "Địa danh thế giới", q: "Eo biển nào ngăn cách châu Á và châu Mỹ tại điểm hẹp nhất?", opts: ["Eo biển Malacca", "Eo biển Bering", "Eo biển Gibraltar", "Eo biển Hormuz"], a: 1, exp: "Eo biển Bering nằm giữa Nga và bang Alaska (Mỹ)." },
 
   // Văn hóa & Ẩm thực
-  { topic: "Văn hóa", q: "Trang phục truyền thống Kimono là biểu tượng văn hóa của quốc gia nào?", opts: ["Hàn Quốc", "Trung Quốc", "Nhật Bản", "Thái Lan"], a: 2, exp: "Kimono là quốc phục truyền thống của Nhật Bản." },
-  { topic: "Văn hóa", q: "Lễ hội té nước Songkran diễn ra vào tháng 4 hàng năm ở nước nào?", opts: ["Lào", "Thái Lan", "Campuchia", "Myanmar"], a: 1, exp: "Songkran là Tết cổ truyền nổi tiếng với hoạt động té nước tại Thái Lan." },
-  { topic: "Văn hóa", q: "Món ăn Kimchi nổi tiếng có nguồn gốc từ quốc gia nào?", opts: ["Nhật Bản", "Hàn Quốc", "Triều Tiên", "Mông Cổ"], a: 1, exp: "Kimchi là món rau củ lên men đặc trưng của ẩm thực Hàn Quốc." },
-  { topic: "Văn hóa", q: "Tết Nguyên Đán được tính theo loại lịch nào?", opts: ["Dương lịch", "Âm lịch (Âm-Dương lịch)", "Lịch Maya", "Lịch Hồi giáo"], a: 1, exp: "Tết Nguyên Đán tính theo chu kỳ Mặt Trăng kết hợp Mặt Trời (Âm lịch)." },
-  { topic: "Văn hóa", q: "Điệu nhảy Tango nổi tiếng bắt nguồn từ khu vực nào?", opts: ["Tây Ban Nha", "Argentina & Uruguay", "Mexico", "Cuba"], a: 1, exp: "Tango ra đời tại vùng lưu vực sông Río de la Plata giữa Argentina và Uruguay." },
-  { topic: "Văn hóa", q: "Loại hình nghệ thuật nào của Việt Nam được UNESCO công nhận là Di sản văn hóa phi vật thể?", opts: ["Quan họ Bắc Ninh", "Nhã nhạc cung đình Huế", "Cả hai đáp án trên", "Không đáp án nào"], a: 2, exp: "Cả Quan họ Bắc Ninh và Nhã nhạc cung đình Huế đều được UNESCO vinh danh." },
-  { topic: "Văn hóa", q: "Lễ hội Halloween được tổ chức vào ngày nào hàng năm?", opts: ["30/10", "31/10", "01/11", "02/11"], a: 1, exp: "Halloween diễn ra vào tối ngày 31 tháng 10." },
-  { topic: "Văn hóa", q: "Món Pizza Margherita truyền thống có 3 màu tượng trưng cho quốc kỳ nước nào?", opts: ["Pháp", "Ý", "Mexico", "Hungary"], a: 1, exp: "Đỏ (cà chua), trắng (phô mai mozzarella) và xanh (lá húng quế) giống cờ Ý." },
+  { cat: "Văn hóa & Ẩm thực", q: "Trang phục truyền thống Kimono là biểu tượng của quốc gia nào?", opts: ["Hàn Quốc", "Trung Quốc", "Nhật Bản", "Thái Lan"], a: 2, exp: "Kimono là quốc phục truyền thống của Nhật Bản." },
+  { cat: "Văn hóa & Ẩm thực", q: "Lễ hội té nước Songkran diễn ra vào tháng 4 hàng năm ở nước nào?", opts: ["Lào", "Thái Lan", "Campuchia", "Myanmar"], a: 1, exp: "Songkran là Tết cổ truyền nổi tiếng của Thái Lan." },
+  { cat: "Văn hóa & Ẩm thực", q: "Món ăn Kimchi nổi tiếng có nguồn gốc từ quốc gia nào?", opts: ["Nhật Bản", "Hàn Quốc", "Triều Tiên", "Mông Cổ"], a: 1, exp: "Kimchi là món ăn truyền thống đặc trưng của Hàn Quốc." },
+  { cat: "Văn hóa & Ẩm thực", q: "Điệu nhảy Tango nổi tiếng bắt nguồn từ khu vực nào?", opts: ["Tây Ban Nha", "Argentina & Uruguay", "Mexico", "Cuba"], a: 1, exp: "Tango ra đời tại vùng lưu vực sông Río de la Plata (Argentina & Uruguay)." },
+  { cat: "Văn hóa & Ẩm thực", q: "Lễ hội Halloween được tổ chức vào ngày nào hàng năm?", opts: ["30/10", "31/10", "01/11", "02/11"], a: 1, exp: "Halloween diễn ra vào ngày 31 tháng 10." },
+  { cat: "Văn hóa & Ẩm thực", q: "Món Pizza Margherita truyền thống có 3 màu tượng trưng cho quốc kỳ nước nào?", opts: ["Pháp", "Ý", "Mexico", "Hungary"], a: 1, exp: "Đỏ, trắng và xanh lá tượng trưng cho quốc kỳ nước Ý." },
+  { cat: "Văn hóa & Ẩm thực", q: "Đơn vị tiền tệ chính thức của Nhật Bản là gì?", opts: ["Won", "Nhân dân tệ", "Yên", "Baht"], a: 2, exp: "Đồng Yên (JPY) là tiền tệ của Nhật Bản." },
 
-  // Âm nhạc & Nghệ thuật
-  { topic: "Âm nhạc", q: "Nhóm nhạc nam Hàn Quốc nào sở hữu bản hit toàn cầu 'Dynamite'?", opts: ["EXO", "BLACKPINK", "BTS", "BIGBANG"], a: 2, exp: "'Dynamite' (2020) là đĩa đơn tiếng Anh đầu tiên của BTS đạt hạng 1 Billboard Hot 100." },
-  { topic: "Âm nhạc", q: "Ai được mệnh danh là 'Ông hoàng nhạc Pop' (King of Pop)?", opts: ["Elvis Presley", "Michael Jackson", "Prince", "Freddie Mercury"], a: 1, exp: "Michael Jackson là biểu tượng âm nhạc vĩ đại với danh hiệu King of Pop." },
-  { topic: "Âm nhạc", q: "Nhạc cụ truyền thống nào của Việt Nam chỉ có duy nhất 1 dây?", opts: ["Đàn tranh", "Đàn bầu", "Đàn nguyệt", "Đàn tỳ bà"], a: 1, exp: "Đàn bầu (độc huyền cầm) chỉ có 1 dây nhưng tạo ra âm thanh cực kỳ truyền cảm." },
-  { topic: "Âm nhạc", q: "Nhà soạn nhạc thiên tài nào vẫn sáng tác những bản giao hưởng kiệt tác dù bị điếc?", opts: ["Mozart", "Beethoven", "Bach", "Chopin"], a: 1, exp: "Ludwig van Beethoven sáng tác Bản giao hưởng số 9 khi đã mất thính lực hoàn toàn." },
-  { topic: "Âm nhạc", q: "Bức họa nổi tiếng 'Mona Lisa' do danh họa nào sáng tác?", opts: ["Vincent van Gogh", "Pablo Picasso", "Leonardo da Vinci", "Michelangelo"], a: 2, exp: "Mona Lisa do thiên tài thời Phục Hưng Leonardo da Vinci vẽ." },
-  { topic: "Âm nhạc", q: "Ca sĩ Việt Nam nào là chủ nhân của bản hit 'Lạc Trôi' và 'Hãy Trao Cho Anh'?", opts: ["Đen Vâu", "Sơn Tùng M-TP", "Hoàng Thùy Linh", "Soobin"], a: 1, exp: "Hai ca khúc đình đám này đều thuộc về Sơn Tùng M-TP." },
-  { topic: "Âm nhạc", q: "Giải thưởng âm nhạc danh giá nhất nước Mỹ với chiếc cúp hình máy hát đĩa là gì?", opts: ["Oscar", "Emmy", "Grammy", "Tony"], a: 2, exp: "Giải Grammy do Viện Hàn lâm Khoa học và Nghệ thuật Thu âm Quốc gia Mỹ trao tặng." },
-  { topic: "Âm nhạc", q: "Ban nhạc huyền thoại The Beatles đến từ thành phố nào của nước Anh?", opts: ["London", "Manchester", "Liverpool", "Birmingham"], a: 2, exp: "The Beatles được thành lập tại thành phố cảng Liverpool vào năm 1960." },
+  // Âm nhạc
+  { cat: "Âm nhạc", q: "Nhóm nhạc nam Hàn Quốc nào sở hữu bản hit toàn cầu 'Dynamite'?", opts: ["EXO", "BLACKPINK", "BTS", "BIGBANG"], a: 2, exp: "'Dynamite' là bản hit tiếng Anh đình đám của BTS." },
+  { cat: "Âm nhạc", q: "Ai được mệnh danh là 'Ông hoàng nhạc Pop' (King of Pop)?", opts: ["Elvis Presley", "Michael Jackson", "Prince", "Freddie Mercury"], a: 1, exp: "Michael Jackson là Ông hoàng nhạc Pop." },
+  { cat: "Âm nhạc", q: "Nhạc cụ truyền thống nào của Việt Nam chỉ có duy nhất 1 dây?", opts: ["Đàn tranh", "Đàn bầu", "Đàn nguyệt", "Đàn tỳ bà"], a: 1, exp: "Đàn bầu (độc huyền cầm) chỉ có 1 dây." },
+  { cat: "Âm nhạc", q: "Nhà soạn nhạc thiên tài nào vẫn sáng tác giao hưởng dù bị mất thính lực?", opts: ["Mozart", "Beethoven", "Bach", "Chopin"], a: 1, exp: "Ludwig van Beethoven bị điếc ở giai đoạn cuối đời nhưng vẫn sáng tác kiệt tác." },
+  { cat: "Âm nhạc", q: "Ca sĩ Việt Nam nào là chủ nhân của bản hit 'Lạc Trôi' và 'Hãy Trao Cho Anh'?", opts: ["Đen Vâu", "Sơn Tùng M-TP", "Hoàng Thùy Linh", "Soobin"], a: 1, exp: "Cả hai ca khúc đều của Sơn Tùng M-TP." },
+  { cat: "Âm nhạc", q: "Ban nhạc huyền thoại The Beatles đến từ thành phố nào của nước Anh?", opts: ["London", "Manchester", "Liverpool", "Birmingham"], a: 2, exp: "The Beatles thành lập tại Liverpool năm 1960." },
 
-  // Khoa học & Tổng hợp
-  { topic: "Khoa học", q: "Hành tinh nào gần Mặt Trời nhất trong Hệ Mặt Trời?", opts: ["Sao Kim", "Sao Thủy", "Sao Hỏa", "Trái Đất"], a: 1, exp: "Sao Thủy (Mercury) là hành tinh nằm gần Mặt Trời nhất." },
-  { topic: "Khoa học", q: "Nguyên tố hóa học nào chiếm tỷ lệ lớn nhất trong bầu khí quyển Trái Đất?", opts: ["Oxy", "Nitơ", "Cacbonic", "Hydro"], a: 1, exp: "Khí Nitơ (N2) chiếm khoảng 78% thể tích khí quyển Trái Đất." },
-  { topic: "Tổng hợp", q: "Đơn vị tiền tệ chính thức của Nhật Bản là gì?", opts: ["Won", "Nhân dân tệ", "Yên", "Baht"], a: 2, exp: "Đồng Yên (JPY) là tiền tệ chính thức của Nhật Bản." },
-  { topic: "Tổng hợp", q: "Loài động vật nào chạy nhanh nhất trên cạn?", opts: ["Sư tử", "Báo săn (Cheetah)", "Linh dương", "Ngựa vằn"], a: 1, exp: "Báo săn có thể đạt tốc độ lên tới 110–120 km/h trong quãng ngắn." }
+  // Khoa học
+  { cat: "Khoa học", q: "Hành tinh nào gần Mặt Trời nhất trong Hệ Mặt Trời?", opts: ["Sao Kim", "Sao Thủy", "Sao Hỏa", "Trái Đất"], a: 1, exp: "Sao Thủy (Mercury) là hành tinh gần Mặt Trời nhất." },
+  { cat: "Khoa học", q: "Nguyên tố khí nào chiếm tỷ lệ lớn nhất trong bầu khí quyển Trái Đất?", opts: ["Oxy", "Nitơ", "Cacbonic", "Hydro"], a: 1, exp: "Nitơ chiếm khoảng 78% khí quyển Trái Đất." },
+  { cat: "Khoa học", q: "Loài động vật nào chạy nhanh nhất trên cạn?", opts: ["Sư tử", "Báo săn (Cheetah)", "Linh dương", "Ngựa vằn"], a: 1, exp: "Báo săn có thể đạt tốc độ 110–120 km/h." }
 ];
 
-// ==================== TRẠNG THÁI HỆ THỐNG P2P ====================
+// ==================== QUẢN LÝ TRẠNG THÁI CHUNG ====================
 let peer = null;
 let isHost = false;
 let myId = null;
-let myName = "Người chơi";
-let hostConn = null;          // Dành cho Guest
-let guestConns = {};        // Dành cho Host: { peerId: DataConnection }
+let hostConn = null;
+let guestConns = {};
+let timerLoop = null;
 
-let roomState = {
-  players: [], // [{ id, name, score, topic, answeredIdx, isHost }]
+let state = {
+  sharedTopic: "Tất cả chủ đề",
+  players: [], // tối đa 4 người: [{ id, name, score, pick }]
   questions: [],
-  currentQ: 0,
+  qIndex: 0,
   timeLeft: 10.0,
-  phase: "LOBBY", // LOBBY | QUESTION | REVEAL | RESULT
-  revealText: ""
+  phase: "IDLE", // IDLE | PLAYING | REVEAL | END
+  explainText: ""
 };
 
-let timerInterval = null;
-
-// Tự động điền mã phòng nếu mở từ link mời (?room=...)
 window.addEventListener("DOMContentLoaded", () => {
-  const params = new URLSearchParams(window.location.search);
-  const roomParam = params.get("room");
-  if (roomParam) {
-    document.getElementById("input-room-id").value = roomParam;
+  const urlParams = new URLSearchParams(window.location.search);
+  if (urlParams.get("room")) {
+    document.getElementById("join-code").value = urlParams.get("room");
   }
+  renderPlayersRow();
 });
 
-function showScreen(id) {
-  document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
-  document.getElementById(id).classList.add("active");
+function peerOpts() {
+  return { config: { iceServers: [{ urls: "stun:stun.l.google.com:19302" }] } };
 }
 
-function getPeerConfig() {
-  return {
-    config: {
-      iceServers: [
-        { urls: "stun:stun.l.google.com:19302" },
-        { urls: "stun:stun1.l.google.com:19302" }
-      ]
-    }
-  };
-}
-
-// ==================== KHỞI TẠO PHÒNG (HOST) ====================
-function createRoom() {
-  const nameInput = document.getElementById("input-name").value.trim();
-  myName = nameInput || "Chủ phòng";
+// ==================== TẠO PHÒNG & VÀO PHÒNG ====================
+function initHost() {
+  const name = document.getElementById("my-name").value.trim() || "Chủ phòng";
   isHost = true;
+  setStatus("⏳ Đang tạo phòng...");
 
-  document.getElementById("home-status").innerText = "⏳ Đang khởi tạo máy chủ P2P...";
-  document.getElementById("btn-create-room").disabled = true;
-
-  const shortCode = "DTTT-" + Math.random().toString(36).substring(2, 7).toUpperCase();
-  peer = new Peer(shortCode, getPeerConfig());
+  const code = "Q4-" + Math.random().toString(36).substring(2, 6).toUpperCase();
+  peer = new Peer(code, peerOpts());
 
   peer.on("open", (id) => {
     myId = id;
-    roomState.players = [{
-      id: myId,
-      name: myName,
-      score: 0,
-      topic: "Tổng hợp ngẫu nhiên",
-      answeredIdx: null,
-      isHost: true
-    }];
-
-    document.getElementById("display-room-id").innerText = id;
-    document.getElementById("host-controls").style.display = "block";
-    showScreen("screen-lobby");
-    renderLobby();
+    state.players = [{ id, name, score: 0, pick: null }];
+    document.getElementById("connect-controls").style.display = "none";
+    document.getElementById("room-info-bar").style.display = "flex";
+    document.getElementById("lbl-room-id").innerText = id;
+    setStatus("✅ Đã tạo phòng! Gửi link cho 3 người bạn hoặc chọn đề rồi bấm Bắt Đầu.");
+    syncAll();
   });
 
   peer.on("connection", (conn) => {
     conn.on("open", () => {
-      if (roomState.players.length >= 4 || roomState.phase !== "LOBBY") {
-        conn.send({ type: "ERROR", msg: "Phòng đã đầy (tối đa 4 người) hoặc ván đấu đã bắt đầu!" });
-        setTimeout(() => conn.close(), 500);
+      if (state.players.length >= 4) {
+        conn.send({ type: "FULL" });
+        setTimeout(() => conn.close(), 300);
         return;
       }
       guestConns[conn.peer] = conn;
     });
-
-    conn.on("data", (data) => handleHostReceive(conn.peer, data));
-
+    conn.on("data", (msg) => onHostData(conn.peer, msg));
     conn.on("close", () => {
       delete guestConns[conn.peer];
-      roomState.players = roomState.players.filter(p => p.id !== conn.peer);
-      broadcastState();
+      state.players = state.players.filter(p => p.id !== conn.peer);
+      syncAll();
     });
   });
 
-  peer.on("error", (err) => {
-    document.getElementById("home-status").innerText = "❌ Lỗi kết nối: " + err.type;
-    document.getElementById("btn-create-room").disabled = false;
-  });
+  peer.on("error", (e) => setStatus("❌ Lỗi mạng: " + e.type));
 }
 
-// ==================== THAM GIA PHÒNG (GUEST) ====================
-function joinRoom() {
-  const nameInput = document.getElementById("input-name").value.trim();
-  const roomId = document.getElementById("input-room-id").value.trim();
-  if (!roomId) {
-    document.getElementById("home-status").innerText = "⚠️ Vui lòng nhập Mã phòng!";
-    return;
-  }
+function initGuest() {
+  const name = document.getElementById("my-name").value.trim() || ("Bạn " + Math.floor(Math.random()*90+10));
+  const code = document.getElementById("join-code").value.trim();
+  if (!code) return setStatus("⚠️ Hãy nhập Mã phòng của bạn bè!");
 
-  myName = nameInput || ("Khách " + Math.floor(Math.random() * 90 + 10));
   isHost = false;
-
-  document.getElementById("home-status").innerText = "⏳ Đang kết nối tới phòng " + roomId + "...";
-  document.getElementById("btn-join-room").disabled = true;
-
-  peer = new Peer(getPeerConfig());
+  setStatus("⏳ Đang kết nối tới phòng " + code + "...");
+  peer = new Peer(peerOpts());
 
   peer.on("open", (id) => {
     myId = id;
-    hostConn = peer.connect(roomId, { reliable: true });
-
+    hostConn = peer.connect(code, { reliable: true });
     hostConn.on("open", () => {
-      hostConn.send({ type: "JOIN", name: myName });
-      document.getElementById("display-room-id").innerText = roomId;
-      document.getElementById("host-controls").style.display = "none";
-      showScreen("screen-lobby");
+      hostConn.send({ type: "JOIN", name });
+      document.getElementById("connect-controls").style.display = "none";
+      document.getElementById("room-info-bar").style.display = "flex";
+      document.getElementById("lbl-room-id").innerText = code;
+      document.getElementById("btn-start").style.display = "none"; // Chỉ Host bấm bắt đầu
+      setStatus("✅ Đã vào phòng! Bạn có thể chọn đề chung ở khung trên.");
     });
+    hostConn.on("data", (msg) => {
+      if (msg.type === "FULL") { alert("Phòng đã đủ 4 người!"); location.reload(); }
+      if (msg.type === "STATE") { state = msg.state; renderUI(); }
+    });
+    hostConn.on("close", () => { alert("Chủ phòng đã thoát!"); location.reload(); });
+  });
 
-    hostConn.on("data", (data) => {
-      if (data.type === "ERROR") {
-        alert(data.msg);
-        location.reload();
-      } else if (data.type === "SYNC") {
-        roomState = data.state;
-        syncClientUI();
+  peer.on("error", () => setStatus("❌ Không tìm thấy phòng! Kiểm tra lại mã phòng."));
+}
+
+function copyLink() {
+  const code = document.getElementById("lbl-room-id").innerText;
+  const link = `${location.origin}${location.pathname}?room=${encodeURIComponent(code)}`;
+  navigator.clipboard.writeText(link).then(() => setStatus("🔗 Đã copy link mời! Dán gửi cho bạn bè để vào thẳng phòng."));
+}
+
+// ==================== XỬ LÝ ĐỒNG BỘ DỮ LIỆU ====================
+function onHostData(senderId, msg) {
+  if (msg.type === "JOIN") {
+    state.players.push({ id: senderId, name: msg.name, score: 0, pick: null });
+    syncAll();
+  } else if (msg.type === "TOPIC") {
+    state.sharedTopic = msg.topic;
+    syncAll();
+  } else if (msg.type === "PICK") {
+    if (state.phase !== "PLAYING") return;
+    const p = state.players.find(x => x.id === senderId);
+    if (p && p.pick === null) {
+      p.pick = msg.idx;
+      syncAll();
+      if (state.players.every(x => x.pick !== null)) {
+        clearInterval(timerLoop);
+        setTimeout(revealRound, 350);
       }
-    });
-
-    hostConn.on("close", () => {
-      alert("Chủ phòng đã ngắt kết nối!");
-      location.reload();
-    });
-  });
-
-  peer.on("error", (err) => {
-    document.getElementById("home-status").innerText = "❌ Không tìm thấy phòng hoặc lỗi mạng (" + err.type + ")";
-    document.getElementById("btn-join-room").disabled = false;
-  });
-}
-
-function copyInviteLink() {
-  const roomId = document.getElementById("display-room-id").innerText;
-  const url = `${window.location.origin}${window.location.pathname}?room=${encodeURIComponent(roomId)}`;
-  navigator.clipboard.writeText(url).then(() => {
-    document.getElementById("lobby-status").innerText = "✅ Đã copy link mời! Gửi cho bạn bè để họ bấm vào chơi ngay.";
-  });
-}
-
-// ==================== XỬ LÝ DỮ LIỆU GIỮA HOST & GUEST ====================
-function handleHostReceive(senderId, data) {
-  if (data.type === "JOIN") {
-    roomState.players.push({
-      id: senderId,
-      name: data.name,
-      score: 0,
-      topic: "Tổng hợp ngẫu nhiên",
-      answeredIdx: null,
-      isHost: false
-    });
-    broadcastState();
-  } else if (data.type === "SET_TOPIC") {
-    const p = roomState.players.find(x => x.id === senderId);
-    if (p) {
-      p.topic = data.topic || "Tổng hợp";
-      broadcastState();
-    }
-  } else if (data.type === "ANSWER") {
-    if (roomState.phase !== "QUESTION") return;
-    const p = roomState.players.find(x => x.id === senderId);
-    if (p && p.answeredIdx === null) {
-      p.answeredIdx = data.idx;
-      broadcastState();
-      checkAllAnswered();
     }
   }
 }
 
-function broadcastState() {
+function syncAll() {
+  renderUI();
   if (!isHost) return;
-  syncClientUI();
-  Object.values(guestConns).forEach(conn => {
-    if (conn.open) {
-      conn.send({ type: "SYNC", state: roomState });
-    }
-  });
+  Object.values(guestConns).forEach(c => { if (c.open) c.send({ type: "STATE", state }); });
 }
 
-function submitMyTopic() {
-  const val = document.getElementById("input-my-topic").value.trim();
-  if (!val) return;
+// ==================== CHỌN ĐỀ CHUNG TRÊN CÙNG 1 KHUNG ====================
+function chooseTopic(topicName) {
+  if (state.phase === "PLAYING") return;
+  if (!peer) {
+    state.sharedTopic = topicName;
+    renderUI();
+    return;
+  }
   if (isHost) {
-    const me = roomState.players.find(p => p.id === myId);
-    if (me) me.topic = val;
-    broadcastState();
+    state.sharedTopic = topicName;
+    syncAll();
   } else if (hostConn && hostConn.open) {
-    hostConn.send({ type: "SET_TOPIC", topic: val });
-  }
-  document.getElementById("lobby-status").innerText = `🎯 Đã cập nhật chủ đề của bạn: "${val}"`;
-}
-
-// ==================== CẬP NHẬT GIAO DIỆN ĐỒNG BỘ ====================
-function syncClientUI() {
-  if (roomState.phase === "LOBBY") {
-    showScreen("screen-lobby");
-    renderLobby();
-  } else if (roomState.phase === "QUESTION" || roomState.phase === "REVEAL") {
-    showScreen("screen-game");
-    renderGame();
-  } else if (roomState.phase === "RESULT") {
-    showScreen("screen-result");
-    renderResult();
+    hostConn.send({ type: "TOPIC", topic: topicName });
   }
 }
 
-function renderLobby() {
-  const list = document.getElementById("lobby-players-list");
-  list.innerHTML = "";
-  for (let i = 0; i < 4; i++) {
-    const p = roomState.players[i];
-    if (p) {
-      list.innerHTML += `
-        <div class="player-slot p${i}">
-          <div>
-            <strong>${escapeHtml(p.name)}</strong> ${p.id === myId ? '<span class="badge">Bạn</span>' : ''} ${p.isHost ? '<span class="badge" style="background:#3b82f6;">Host</span>' : ''}
-            <div style="font-size:0.82rem; color:#94a3b8; margin-top:3px;">📚 Đề xuất: <span style="color:#fbbf24;">${escapeHtml(p.topic)}</span></div>
-          </div>
-          <span style="color:#10b981; font-size:0.85rem; font-weight:700;">● Sẵn sàng</span>
-        </div>
-      `;
-    } else {
-      list.innerHTML += `
-        <div class="player-slot" style="opacity:0.45;">
-          <div>Đang chờ người chơi ${i + 1} tham gia...</div>
-          <span style="font-size:0.8rem;">Trống</span>
-        </div>
-      `;
-    }
-  }
+function searchTopic() {
+  const val = document.getElementById("custom-topic-input").value.trim();
+  if (!val) return;
+  chooseTopic(val);
+  setStatus(`🔍 Đã đặt đề thi chung cho cả phòng: "${val}"`);
 }
 
-// ==================== TẠO BỘ 30 CÂU HỎI (AI HOẶC KHO CÓ SẴN) ====================
-async function hostStartGame() {
+// ==================== BẮT ĐẦU TRẬN ĐẤU 30 CÂU ====================
+function startMatch() {
   if (!isHost) return;
-  const btn = document.getElementById("btn-start-game");
-  btn.disabled = true;
-  btn.innerText = "⏳ Đang biên soạn 30 câu hỏi theo chủ đề...";
+  const topic = state.sharedTopic.toLowerCase();
 
-  const topics = roomState.players.map(p => p.topic).filter(Boolean);
-  const apiKey = document.getElementById("input-api-key").value.trim();
-
-  let generatedQuestions = null;
-
-  if (apiKey) {
-    try {
-      generatedQuestions = await fetchQuestionsFromGemini(apiKey, topics);
-    } catch (e) {
-      console.warn("Lỗi gọi AI, chuyển sang kho dự phòng:", e);
-      alert("Không gọi được Gemini API (kiểm tra lại Key), hệ thống tự động dùng kho câu hỏi đa lĩnh vực có sẵn!");
-    }
+  let filtered = [];
+  if (topic === "tất cả chủ đề") {
+    filtered = [...QUESTION_BANK];
+  } else {
+    filtered = QUESTION_BANK.filter(item =>
+      item.cat.toLowerCase().includes(topic) ||
+      item.q.toLowerCase().includes(topic) ||
+      topic.split(/\s+/).some(w => w.length > 2 && (item.cat.toLowerCase().includes(w) || item.q.toLowerCase().includes(w)))
+    );
+    // Nếu chủ đề hẹp ít hơn 30 câu, bổ sung thêm các câu khác để đủ 30 câu
+    const rest = QUESTION_BANK.filter(item => !filtered.includes(item)).sort(() => Math.random() - 0.5);
+    filtered = [...filtered.sort(() => Math.random() - 0.5), ...rest];
   }
 
-  if (!generatedQuestions || generatedQuestions.length < 30) {
-    generatedQuestions = buildFallback30Questions(topics);
-  }
-
-  roomState.questions = generatedQuestions.slice(0, 30);
-  roomState.currentQ = 0;
-  roomState.players.forEach(p => { p.score = 0; p.answeredIdx = null; });
-
-  btn.disabled = false;
-  btn.innerText = "🚀 Bắt Đầu Ván Đấu (30 Câu)";
-  startQuestionRound();
-}
-
-async function fetchQuestionsFromGemini(apiKey, topics) {
-  const prompt = `Tạo đúng 30 câu hỏi trắc nghiệm kiến thức bằng tiếng Việt pha trộn đều giữa các chủ đề sau: ${topics.join(", ")}.
-Yêu cầu trả về DUY NHẤT một mảng JSON hợp lệ (không markdown, không giải thích ngoài JSON) theo định dạng:
-[{"topic":"Tên chủ đề","q":"Nội dung câu hỏi ngắn gọn rõ ràng","opts":["Đáp án A","Đáp án B","Đáp án C","Đáp án D"],"a":0,"exp":"Giải thích ngắn 1 câu"}]
-Trong đó "a" là chỉ số đáp án đúng (0, 1, 2 hoặc 3).`;
-
-  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
-  });
-
-  const data = await res.json();
-  let rawText = data.candidates?.[0]?.content?.parts?.[0]?.text || "";
-  rawText = rawText.replace(/```json/gi, "").replace(/```/g, "").trim();
-  const parsed = JSON.parse(rawText);
-  if (Array.isArray(parsed) && parsed.length >= 10) {
-    while (parsed.length < 30) {
-      parsed.push(BUILTIN_QUESTIONS[parsed.length % BUILTIN_QUESTIONS.length]);
-    }
-    return parsed;
-  }
-  return null;
-}
-
-function buildFallback30Questions(topics) {
-  // Ưu tiên lọc các câu khớp từ khóa chủ đề người chơi nhập, sau đó trộn ngẫu nhiên đủ 30 câu
-  const keywords = topics.join(" ").toLowerCase().split(/[\s,]+/).filter(w => w.length > 2);
-  let matched = BUILTIN_QUESTIONS.filter(item =>
-    keywords.some(kw => item.topic.toLowerCase().includes(kw) || item.q.toLowerCase().includes(kw))
-  );
-  let others = BUILTIN_QUESTIONS.filter(item => !matched.includes(item));
-
-  matched.sort(() => Math.random() - 0.5);
-  others.sort(() => Math.random() - 0.5);
-
-  const pool = [...matched, ...others];
-  const result = [];
+  const deck = [];
   for (let i = 0; i < 30; i++) {
-    result.push(pool[i % pool.length]);
+    deck.push(filtered[i % filtered.length]);
   }
-  return result.sort(() => Math.random() - 0.5);
+
+  state.questions = deck;
+  state.qIndex = 0;
+  state.players.forEach(p => { p.score = 0; p.pick = null; });
+  nextQuestion();
 }
 
-// ==================== VÒNG LẶP CÂU HỎI 10 GIÂY ====================
-function startQuestionRound() {
-  roomState.phase = "QUESTION";
-  roomState.timeLeft = 10.0;
-  roomState.revealText = "";
-  roomState.players.forEach(p => p.answeredIdx = null);
-  broadcastState();
+function nextQuestion() {
+  state.phase = "PLAYING";
+  state.timeLeft = 10.0;
+  state.explainText = "";
+  state.players.forEach(p => p.pick = null);
+  syncAll();
 
-  clearInterval(timerInterval);
-  timerInterval = setInterval(() => {
-    roomState.timeLeft = Math.max(0, +(roomState.timeLeft - 0.2).toFixed(1));
-    if (roomState.timeLeft <= 0) {
-      clearInterval(timerInterval);
-      revealAnswer();
+  clearInterval(timerLoop);
+  timerLoop = setInterval(() => {
+    state.timeLeft = Math.max(0, +(state.timeLeft - 0.2).toFixed(1));
+    if (state.timeLeft <= 0) {
+      clearInterval(timerLoop);
+      revealRound();
     } else {
-      broadcastState();
+      syncAll();
     }
   }, 200);
 }
 
-function checkAllAnswered() {
-  const allDone = roomState.players.every(p => p.answeredIdx !== null);
-  if (allDone && roomState.phase === "QUESTION") {
-    clearInterval(timerInterval);
-    setTimeout(() => revealAnswer(), 400);
-  }
-}
-
-function revealAnswer() {
-  roomState.phase = "REVEAL";
-  const qObj = roomState.questions[roomState.currentQ];
-
-  // Tính +10 điểm cho bất kỳ ai trả lời đúng trong thời gian quy định
-  roomState.players.forEach(p => {
-    if (p.answeredIdx === qObj.a) {
-      p.score += 10;
-    }
+function revealRound() {
+  state.phase = "REVEAL";
+  const cur = state.questions[state.qIndex];
+  state.players.forEach(p => {
+    if (p.pick === cur.a) p.score += 10;
   });
-
-  roomState.revealText = `💡 Đáp án đúng: ${["A", "B", "C", "D"][qObj.a]}. ${qObj.opts[qObj.a]} — ${qObj.exp || ""}`;
-  broadcastState();
+  state.explainText = `✅ Đáp án đúng: ${["A","B","C","D"][cur.a]}. ${cur.opts[cur.a]} — ${cur.exp}`;
+  syncAll();
 
   setTimeout(() => {
-    roomState.currentQ++;
-    if (roomState.currentQ >= 30) {
-      roomState.phase = "RESULT";
-      broadcastState();
+    state.qIndex++;
+    if (state.qIndex >= 30) {
+      state.phase = "END";
+      syncAll();
     } else {
-      startQuestionRound();
+      nextQuestion();
     }
-  }, 3200);
+  }, 3000);
 }
 
-function selectOption(idx) {
-  if (roomState.phase !== "QUESTION") return;
-  const me = roomState.players.find(p => p.id === myId);
-  if (!me || me.answeredIdx !== null) return;
+function pickAnswer(idx) {
+  if (state.phase !== "PLAYING") return;
+  const me = state.players.find(p => p.id === myId);
+  if (!me || me.pick !== null) return;
 
   if (isHost) {
-    me.answeredIdx = idx;
-    broadcastState();
-    checkAllAnswered();
+    me.pick = idx;
+    syncAll();
+    if (state.players.every(x => x.pick !== null)) {
+      clearInterval(timerLoop);
+      setTimeout(revealRound, 350);
+    }
   } else if (hostConn && hostConn.open) {
-    me.answeredIdx = idx; // Cập nhật lạc quan trên UI của chính mình
-    renderGame();
-    hostConn.send({ type: "ANSWER", idx });
+    me.pick = idx;
+    renderUI();
+    hostConn.send({ type: "PICK", idx });
   }
 }
 
-// ==================== HIỂN THỊ MÀN HÌNH CHƠI & KẾT QUẢ ====================
-function renderGame() {
-  const qObj = roomState.questions[roomState.currentQ];
-  if (!qObj) return;
-
-  // Bảng điểm 4 người
-  const sb = document.getElementById("game-scoreboard");
-  sb.innerHTML = "";
-  roomState.players.forEach((p, idx) => {
-    let statusHtml = "⏳ Đang suy nghĩ...";
-    if (roomState.phase === "QUESTION") {
-      statusHtml = p.answeredIdx !== null ? "✅ Đã chốt đáp án" : "⏳ Đang suy nghĩ...";
-    } else if (roomState.phase === "REVEAL") {
-      if (p.answeredIdx === qObj.a) statusHtml = `<span style="color:#10b981;font-weight:bold;">+10 điểm!</span>`;
-      else if (p.answeredIdx !== null) statusHtml = `<span style="color:#ef4444;">Sai (${["A","B","C","D"][p.answeredIdx]})</span>`;
-      else statusHtml = `<span style="color:#94a3b8;">Hết giờ (0đ)</span>`;
-    }
-
-    sb.innerHTML += `
-      <div class="score-card p${idx}">
-        <div class="score-name">${escapeHtml(p.name)} ${p.id === myId ? "(Bạn)" : ""}</div>
-        <div class="score-pts">${p.score}</div>
-        <div class="score-status">${statusHtml}</div>
-      </div>
-    `;
+// ==================== VẼ GIAO DIỆN TRÊN CÙNG 1 KHUNG ====================
+function renderUI() {
+  // Cập nhật thanh chủ đề chung
+  document.getElementById("lbl-current-topic").innerText = state.sharedTopic;
+  document.querySelectorAll(".chip").forEach(ch => {
+    ch.classList.toggle("active", ch.innerText.toLowerCase().includes(state.sharedTopic.toLowerCase()));
   });
 
-  // Thanh thời gian
-  document.getElementById("q-counter").innerText = `Câu ${roomState.currentQ + 1} / 30`;
-  const tText = document.getElementById("timer-text");
-  tText.innerText = `⏱ ${roomState.timeLeft.toFixed(1)}s`;
-  tText.style.color = roomState.timeLeft <= 3 ? "#ef4444" : "#fbbf24";
+  // Cập nhật câu hỏi & đáp án
+  const qEl = document.getElementById("lbl-question");
+  const grid = document.getElementById("answers-grid");
+  const expEl = document.getElementById("explain-banner");
+  const progEl = document.getElementById("lbl-progress");
+  const timerEl = document.getElementById("lbl-timer");
+  const fillEl = document.getElementById("timer-fill");
 
-  const pct = (roomState.timeLeft / 10) * 100;
-  const bar = document.getElementById("timer-bar");
-  bar.style.width = `${pct}%`;
-  bar.style.background = roomState.timeLeft <= 3 ? "#ef4444" : "linear-gradient(90deg, #10b981, #3b82f6)";
+  if (state.phase === "PLAYING" || state.phase === "REVEAL") {
+    const cur = state.questions[state.qIndex];
+    progEl.innerText = `Câu ${state.qIndex + 1} / 30 • Chủ đề: ${cur.cat}`;
+    timerEl.innerText = `⏱ ${state.timeLeft.toFixed(1)}s`;
+    timerEl.style.color = state.timeLeft <= 3 ? "#ef4444" : "#fbbf24";
+    fillEl.style.width = `${(state.timeLeft / 10) * 100}%`;
+    fillEl.style.background = state.timeLeft <= 3 ? "#ef4444" : "#10b981";
 
-  // Nội dung câu hỏi
-  document.getElementById("q-topic").innerText = `📚 Chủ đề: ${qObj.topic}`;
-  document.getElementById("q-text").innerText = qObj.q;
+    qEl.innerText = cur.q;
+    const me = state.players.find(p => p.id === myId);
+    const myPick = me ? me.pick : null;
 
-  // 4 lựa chọn
-  const me = roomState.players.find(p => p.id === myId);
-  const myChoice = me ? me.answeredIdx : null;
-  const grid = document.getElementById("options-grid");
-  grid.innerHTML = "";
+    grid.innerHTML = "";
+    ["A", "B", "C", "D"].forEach((letter, i) => {
+      let cls = "ans-btn";
+      if (state.phase === "PLAYING" && myPick === i) cls += " my-pick";
+      if (state.phase === "REVEAL") {
+        if (i === cur.a) cls += " is-correct";
+        else if (myPick === i) cls += " is-wrong";
+      }
+      const dis = (state.phase !== "PLAYING" || myPick !== null) ? "disabled" : "";
+      grid.innerHTML += `
+        <button class="${cls}" ${dis} onclick="pickAnswer(${i})">
+          <span class="ans-tag">${letter}</span>
+          <span>${esc(cur.opts[i])}</span>
+        </button>
+      `;
+    });
 
-  const letters = ["A", "B", "C", "D"];
-  qObj.opts.forEach((optText, i) => {
-    let cls = "opt-btn";
-    if (roomState.phase === "QUESTION") {
-      if (myChoice === i) cls += " selected";
-    } else if (roomState.phase === "REVEAL") {
-      if (i === qObj.a) cls += " correct";
-      else if (myChoice === i) cls += " wrong";
+    if (state.phase === "REVEAL") {
+      expEl.style.display = "block";
+      expEl.innerText = state.explainText;
+    } else {
+      expEl.style.display = "none";
     }
-
-    const disabled = (roomState.phase !== "QUESTION" || myChoice !== null) ? "disabled" : "";
-    grid.innerHTML += `
-      <button class="${cls}" ${disabled} onclick="selectOption(${i})">
-        <span class="opt-letter">${letters[i]}</span>
-        <span>${escapeHtml(optText)}</span>
-      </button>
-    `;
-  });
-
-  // Hộp giải thích
-  const expBox = document.getElementById("explain-box");
-  if (roomState.phase === "REVEAL") {
-    expBox.style.display = "block";
-    expBox.innerText = roomState.revealText;
-  } else {
-    expBox.style.display = "none";
+  } else if (state.phase === "END") {
+    const sorted = [...state.players].sort((a, b) => b.score - a.score);
+    progEl.innerText = "🏁 KẾT THÚC 30 CÂU HỎI";
+    timerEl.innerText = "Hoàn thành!";
+    fillEl.style.width = "100%";
+    qEl.innerHTML = `🏆 Quán quân: <span style="color:#fbbf24;">${esc(sorted[0]?.name || "")} (${sorted[0]?.score || 0} điểm)</span>! Chọn chủ đề mới ở trên và bấm "Bắt Đầu" để chơi tiếp.`;
+    expEl.style.display = "none";
   }
+
+  renderPlayersRow();
 }
 
-function renderResult() {
-  const sorted = [...roomState.players].sort((a, b) => b.score - a.score);
-  const medals = ["🥇", "🥈", "🥉", "🏅"];
-  const rankDiv = document.getElementById("final-ranking");
-  rankDiv.innerHTML = "";
+function renderPlayersRow() {
+  const row = document.getElementById("players-row");
+  row.innerHTML = "";
+  const cur = state.questions[state.qIndex];
 
-  sorted.forEach((p, idx) => {
-    rankDiv.innerHTML += `
-      <div class="player-slot p${idx}" style="margin-bottom:10px;">
-        <div>
-          <span style="font-size:1.3rem; margin-right:8px;">${medals[idx] || "🏅"}</span>
-          <strong style="font-size:1.1rem;">${escapeHtml(p.name)}</strong>
-          <div style="font-size:0.8rem; color:#94a3b8;">Chủ đề đóng góp: ${escapeHtml(p.topic)}</div>
+  for (let i = 0; i < 4; i++) {
+    const p = state.players[i];
+    if (p) {
+      let st = "Sẵn sàng thi đấu";
+      if (state.phase === "PLAYING") {
+        st = p.pick !== null ? "✅ Đã chọn đáp án" : "⏳ Đang suy nghĩ...";
+      } else if (state.phase === "REVEAL" && cur) {
+        if (p.pick === cur.a) st = `<span style="color:#10b981;font-weight:700;">+10đ (Chọn ${["A","B","C","D"][p.pick]})</span>`;
+        else if (p.pick !== null) st = `<span style="color:#ef4444;">Sai (Chọn ${["A","B","C","D"][p.pick]})</span>`;
+        else st = "Hết giờ (0đ)";
+      } else if (state.phase === "END") {
+        st = `Tổng kết: ${p.score} điểm`;
+      }
+
+      row.innerHTML += `
+        <div class="p-card p${i}">
+          <div class="p-top">
+            <span class="p-name">${esc(p.name)} ${p.id === myId ? "(Bạn)" : ""}</span>
+            <span class="p-score">${p.score}</span>
+          </div>
+          <div class="p-state">${st}</div>
         </div>
-        <div style="font-size:1.4rem; font-weight:800; color:#fbbf24;">${p.score} điểm</div>
-      </div>
-    `;
-  });
-
-  document.getElementById("btn-back-lobby").style.display = isHost ? "block" : "none";
+      `;
+    } else {
+      row.innerHTML += `
+        <div class="p-card" style="opacity:0.4;">
+          <div class="p-top"><span class="p-name">Chỗ trống ${i + 1}</span><span class="p-score">-</span></div>
+          <div class="p-state">Chờ bạn bè vào link...</div>
+        </div>
+      `;
+    }
+  }
 }
 
-function backToLobby() {
-  if (!isHost) return;
-  roomState.phase = "LOBBY";
-  roomState.players.forEach(p => { p.score = 0; p.answeredIdx = null; });
-  broadcastState();
-}
-
-function escapeHtml(str) {
-  return String(str).replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
-}
+function setStatus(txt) { document.getElementById("status-line").innerText = txt; }
+function esc(s) { return String(s).replace(/[&<>"']/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m])); }
 </script>
 </body>
 </html>
