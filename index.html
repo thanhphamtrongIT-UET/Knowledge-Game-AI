@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Ai Giỏi Hơn Thành</title>
+  <title>Ai Giỏi Hơn Thành MAXVERSION</title>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
   <style>
@@ -13,6 +13,7 @@
       --panel-2: #1e293b;
       --border: #334155;
       --primary: #3b82f6;
+      --purple: #8b5cf6;
       --success: #10b981;
       --warning: #f59e0b;
       --danger: #ef4444;
@@ -93,6 +94,15 @@
       align-items: center;
       gap: 8px;
       margin-bottom: 10px;
+    }
+    .ai-badge {
+      background: rgba(139, 92, 246, 0.2);
+      border: 1px solid rgba(139, 92, 246, 0.5);
+      color: #c4b5fd;
+      padding: 3px 10px;
+      border-radius: 99px;
+      font-size: 0.76rem;
+      font-weight: 700;
     }
     .topic-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
     .chip {
@@ -262,10 +272,10 @@
     <div class="topic-bar">
       <div class="topic-header">
         <span style="font-size:0.88rem; font-weight:700;">📚 Đề thi chung hiện tại: <span id="lbl-current-topic" style="color:#fbbf24;">Tất cả chủ đề</span></span>
-        <span style="font-size:0.78rem; color:var(--muted);">Tự động tráo đề & chống trùng vị trí đáp án A/B/C/D</span>
+        <span class="ai-badge">🤖 AI Agent Ready • Tự động soạn 30 câu mới mỗi ván</span>
       </div>
       <div class="topic-chips" id="topic-chips">
-        <span class="chip active" onclick="chooseTopic('Tất cả chủ đề')">🌐 Tất cả (120+)</span>
+        <span class="chip active" onclick="chooseTopic('Tất cả chủ đề')">🌐 Tất cả</span>
         <span class="chip" onclick="chooseTopic('Bóng đá')">⚽ Bóng đá</span>
         <span class="chip" onclick="chooseTopic('Địa danh thế giới')">🗺️ Địa danh & Du lịch</span>
         <span class="chip" onclick="chooseTopic('Văn hóa & Ẩm thực')">🏮 Văn hóa & Ẩm thực</span>
@@ -274,7 +284,7 @@
         <span class="chip" onclick="chooseTopic('Lịch sử & Văn học')">📜 Lịch sử & Văn học</span>
       </div>
       <div class="search-row">
-        <input type="text" id="custom-topic-input" placeholder="Hoặc gõ từ khóa tìm đề riêng (VD: World Cup, Việt Nam, Nhật Bản, K-Pop, Vũ trụ...)" />
+        <input type="text" id="custom-topic-input" placeholder="Gõ bất kỳ chủ đề nào cho AI Agent (VD: One Piece, Lập trình C++, Giải tích 1, Lịch sử nhà Trần...)" />
         <button class="btn-amber" onclick="searchTopic()">🔍 Chọn Đề Này</button>
       </div>
     </div>
@@ -288,7 +298,7 @@
       <div class="timer-track"><div class="timer-fill" id="timer-fill"></div></div>
 
       <div class="question-title" id="lbl-question">
-        Bấm "Tạo Phòng" (hoặc nhập Mã phòng bạn bè gửi) rồi chọn chủ đề ở trên. Khi đủ người, Chủ phòng bấm "Bắt Đầu (30 Câu)" để cả 4 cùng thi!
+        Bấm "Tạo Phòng" (hoặc nhập Mã phòng bạn bè gửi) rồi chọn chủ đề ở trên. Khi đủ người, Chủ phòng bấm "Bắt Đầu (30 Câu)" để AI Agent soạn đề cho cả 4 cùng thi!
       </div>
 
       <div class="answers-grid" id="answers-grid">
@@ -308,138 +318,112 @@
   </div>
 
 <script>
-// ==================== CẤU HÌNH FIREBASE REALTIME DATABASE ====================
+// ==================== CẤU HÌNH HẠ TẦNG CLOUD ====================
 firebase.initializeApp({
   databaseURL: "https://my-game-3700b-default-rtdb.asia-southeast1.firebasedatabase.app"
 });
 const db = firebase.database();
 
-// ==================== NGÂN HÀNG 120+ CÂU HỎI ĐA LĨNH VỰC ====================
+// Worker Proxy bảo mật API Key của bạn
+const AI_AGENT_WORKER_URL = "https://quizgame.thanhvan247pt.workers.dev";
+
+// ==================== KHO DỮ LIỆU DỰ PHÒNG (OFFLINE FALLBACK) ====================
 const QUESTION_BANK = [
-  // --- 1. BÓNG ĐÁ (22 CÂU) ---
   { cat: "Bóng đá", q: "Đội tuyển quốc gia nào vô địch FIFA World Cup nhiều lần nhất lịch sử?", opts: ["Brazil", "Đức", "Argentina", "Ý"], a: 0, exp: "Brazil giữ kỷ lục với 5 lần vô địch World Cup." },
   { cat: "Bóng đá", q: "Cầu thủ nào giành nhiều Quả bóng vàng (Ballon d'Or) nhất lịch sử?", opts: ["Lionel Messi", "Cristiano Ronaldo", "Michel Platini", "Johan Cruyff"], a: 0, exp: "Lionel Messi sở hữu 8 Quả bóng vàng." },
-  { cat: "Bóng đá", q: "Sân vận động Old Trafford là sân nhà của câu lạc bộ nào?", opts: ["Manchester United", "Liverpool", "Arsenal", "Chelsea"], a: 0, exp: "Old Trafford có biệt danh 'Nhà hát của những giấc mơ'." },
-  { cat: "Bóng đá", q: "Quốc gia nào đăng cai vòng chung kết World Cup 2022?", opts: ["Qatar", "Nga", "Nhật Bản", "Pháp"], a: 0, exp: "Qatar là quốc gia Trung Đông đầu tiên đăng cai World Cup." },
+  { cat: "Bóng đá", q: "Sân vận động Old Trafford là sân nhà của câu lạc bộ nào?", opts: ["Manchester United", "Liverpool", "Arsenal", "Chelsea"], a: 0, exp: "Old Trafford là sân nhà của Manchester United." },
+  { cat: "Bóng đá", q: "Quốc gia nào đăng cai vòng chung kết World Cup 2022?", opts: ["Qatar", "Nga", "Nhật Bản", "Pháp"], a: 0, exp: "Qatar là nước chủ nhà của World Cup 2022." },
   { cat: "Bóng đá", q: "Biệt danh 'Cơn lốc màu da cam' thuộc về đội tuyển nước nào?", opts: ["Hà Lan", "Bỉ", "Tây Ban Nha", "Thụy Điển"], a: 0, exp: "Đội tuyển Hà Lan nổi tiếng với sắc áo cam truyền thống." },
-  { cat: "Bóng đá", q: "Việt Nam lần đầu tiên vô địch AFF Cup vào năm nào?", opts: ["2008", "1998", "2018", "2020"], a: 0, exp: "Việt Nam vô địch AFF Cup 2008 sau bàn thắng lịch sử của Lê Công Vinh." },
+  { cat: "Bóng đá", q: "Việt Nam lần đầu tiên vô địch AFF Cup vào năm nào?", opts: ["2008", "1998", "2018", "2020"], a: 0, exp: "Việt Nam vô địch AFF Cup 2008 sau bàn thắng của Lê Công Vinh." },
   { cat: "Bóng đá", q: "Câu lạc bộ nào vô địch UEFA Champions League nhiều lần nhất?", opts: ["Real Madrid", "AC Milan", "Bayern Munich", "Liverpool"], a: 0, exp: "Real Madrid giữ kỷ lục 15 chức vô địch C1/Champions League." },
-  { cat: "Bóng đá", q: "World Cup 2026 được đồng tổ chức bởi 3 quốc gia nào?", opts: ["Mỹ, Canada, Mexico", "Anh, Pháp, Đức", "Nhật Bản, Hàn Quốc, Trung Quốc", "Tây Ban Nha, Bồ Đào Nha, Ý"], a: 0, exp: "World Cup 2026 diễn ra tại 3 quốc gia Bắc Mỹ." },
-  { cat: "Bóng đá", q: "Ai là cầu thủ ghi nhiều bàn thắng nhất lịch sử các kỳ World Cup?", opts: ["Miroslav Klose", "Ronaldo Nazário", "Pelé", "Kylian Mbappé"], a: 0, exp: "Miroslav Klose (Đức) giữ kỷ lục với 16 bàn thắng." },
-  { cat: "Bóng đá", q: "Đội tuyển nào vô địch EURO 2024 tại Đức?", opts: ["Tây Ban Nha", "Anh", "Pháp", "Hà Lan"], a: 0, exp: "Tây Ban Nha thắng Anh 2-1 ở chung kết EURO 2024." },
-  { cat: "Bóng đá", q: "Sân vận động Camp Nou là sân nhà của câu lạc bộ nào?", opts: ["FC Barcelona", "Real Madrid", "Atletico Madrid", "Valencia"], a: 0, exp: "Camp Nou là thánh địa của FC Barcelona." },
-  { cat: "Bóng đá", q: "Quốc gia nào vô địch kỳ World Cup đầu tiên vào năm 1930?", opts: ["Uruguay", "Argentina", "Brazil", "Ý"], a: 0, exp: "Uruguay vừa là chủ nhà vừa là nhà vô địch World Cup 1930." },
-  { cat: "Bóng đá", q: "Biệt danh 'Quỷ đỏ vùng Merseyside' thuộc về CLB Ngoại hạng Anh nào?", opts: ["Liverpool", "Manchester United", "Everton", "Newcastle"], a: 0, exp: "Liverpool mang biệt danh The Reds (Quỷ đỏ vùng Merseyside)." },
-  { cat: "Bóng đá", q: "Cầu thủ Việt Nam nào giành Quả bóng vàng Việt Nam năm 2023?", opts: ["Nguyễn Hoàng Đức", "Phạm Tuấn Hải", "Nguyễn Quang Hải", "Đặng Văn Lâm"], a: 0, exp: "Nguyễn Hoàng Đức giành QBV Việt Nam 2023." },
-  { cat: "Bóng đá", q: "Trong bóng đá, một thẻ vàng thứ hai dành cho cùng một cầu thủ dẫn đến điều gì?", opts: ["Thẻ đỏ gián tiếp", "Phạt đền", "Cảnh cáo lần cuối", "Thay người bắt buộc"], a: 0, exp: "2 thẻ vàng = 1 thẻ đỏ, cầu thủ bị truất quyền thi đấu." },
-  { cat: "Bóng đá", q: "Đội tuyển nào vô địch Copa America 2024?", opts: ["Argentina", "Colombia", "Brazil", "Uruguay"], a: 0, exp: "Argentina đánh bại Colombia 1-0 trong hiệp phụ." },
-  { cat: "Bóng đá", q: "HLV nào dẫn dắt U23 Việt Nam giành ngôi Á quân Thường Châu 2018?", opts: ["Park Hang-seo", "Philippe Troussier", "Henrique Calisto", "Toshiya Miura"], a: 0, exp: "HLV Park Hang-seo tạo nên kỳ tích Thường Châu tuyết trắng 2018." },
-  { cat: "Bóng đá", q: "Giải vô địch bóng đá quốc gia Đức có tên gọi chính thức là gì?", opts: ["Bundesliga", "Serie A", "La Liga", "Ligue 1"], a: 0, exp: "Bundesliga là giải VĐQG hàng đầu nước Đức." },
-  { cat: "Bóng đá", q: "Cầu thủ nào được mệnh danh là 'Vua bóng đá' người Brazil?", opts: ["Pelé", "Zico", "Romário", "Ronaldinho"], a: 0, exp: "Pelé là cầu thủ duy nhất vô địch 3 kỳ World Cup (1958, 1962, 1970)." },
-  { cat: "Bóng đá", q: "Khoảng cách từ chấm phạt đền (11m) tới vạch vôi khung thành là bao nhiêu?", opts: ["11 mét", "9,15 mét", "16,5 mét", "12,5 mét"], a: 0, exp: "Điểm đá penalty cách khung thành đúng 11 mét (12 yards)." },
+  { cat: "Bóng đá", q: "World Cup 2026 được đồng tổ chức bởi 3 quốc gia nào?", opts: ["Mỹ, Canada, Mexico", "Anh, Pháp, Đức", "Nhật Bản, Hàn Quốc, Trung Quốc", "Tây Ban Nha, Bồ Đào Nha, Ý"], a: 0, exp: "World Cup 2026 diễn ra tại Bắc Mỹ: Mỹ, Canada và Mexico." },
 
-  // --- 2. ĐỊA DANH THẾ GIỚI & DU LỊCH (22 CÂU) ---
   { cat: "Địa danh thế giới", q: "Tháp Eiffel nằm ở thành phố nào của nước Pháp?", opts: ["Paris", "Lyon", "Marseille", "Nice"], a: 0, exp: "Tháp Eiffel nằm tại thủ đô Paris." },
   { cat: "Địa danh thế giới", q: "Quần thể di tích cổ Machu Picchu thuộc quốc gia Nam Mỹ nào?", opts: ["Peru", "Brazil", "Chile", "Colombia"], a: 0, exp: "Machu Picchu thuộc vùng núi Andes của Peru." },
   { cat: "Địa danh thế giới", q: "Tòa nhà cao nhất thế giới hiện nay (Burj Khalifa) nằm ở đâu?", opts: ["UAE (Dubai)", "Ả Rập Xê Út", "Trung Quốc", "Mỹ"], a: 0, exp: "Burj Khalifa cao 828m tọa lạc tại Dubai, UAE." },
   { cat: "Địa danh thế giới", q: "Vịnh Hạ Long của Việt Nam thuộc tỉnh nào?", opts: ["Quảng Ninh", "Hải Phòng", "Thanh Hóa", "Ninh Bình"], a: 0, exp: "Vịnh Hạ Long thuộc tỉnh Quảng Ninh." },
-  { cat: "Địa danh thế giới", q: "Đấu trường La Mã Colosseum nằm ở thành phố nào?", opts: ["Rome", "Venice", "Milan", "Florence"], a: 0, exp: "Colosseum nằm ở trung tâm thủ đô Rome, Ý." },
-  { cat: "Địa danh thế giới", q: "Quốc gia nào có diện tích lãnh thổ lớn nhất thế giới?", opts: ["Nga", "Canada", "Trung Quốc", "Mỹ"], a: 0, exp: "Liên bang Nga có diện tích hơn 17 triệu km²." },
-  { cat: "Địa danh thế giới", q: "Kim tự tháp Giza nằm ở vùng ngoại ô thủ đô nào của Ai Cập?", opts: ["Cairo", "Alexandria", "Luxor", "Aswan"], a: 0, exp: "Quần thể Giza nằm ngay sát thủ đô Cairo." },
-  { cat: "Địa danh thế giới", q: "Eo biển nào ngăn cách châu Á và châu Mỹ tại điểm hẹp nhất?", opts: ["Eo biển Bering", "Eo biển Malacca", "Eo biển Gibraltar", "Eo biển Hormuz"], a: 0, exp: "Eo biển Bering nằm giữa Nga và bang Alaska (Mỹ)." },
   { cat: "Địa danh thế giới", q: "Hang động tự nhiên lớn nhất thế giới (Sơn Đoòng) nằm ở tỉnh nào của Việt Nam?", opts: ["Quảng Bình", "Quảng Trị", "Nghệ An", "Hà Tĩnh"], a: 0, exp: "Hang Sơn Đoòng nằm trong VQG Phong Nha - Kẻ Bàng, Quảng Bình." },
-  { cat: "Địa danh thế giới", q: "Tượng Nữ thần Tự do ở New York là món quà do quốc gia nào tặng Mỹ?", opts: ["Pháp", "Anh", "Tây Ban Nha", "Hà Lan"], a: 0, exp: "Nhân dân Pháp tặng tượng Nữ thần Tự do cho Mỹ năm 1886." },
-  { cat: "Địa danh thế giới", q: "Đền Taj Mahal nổi tiếng bằng đá cẩm thạch trắng nằm ở quốc gia nào?", opts: ["Ấn Độ", "Pakistan", "Nepal", "Bangladesh"], a: 0, exp: "Taj Mahal nằm tại thành phố Agra, Ấn Độ." },
   { cat: "Địa danh thế giới", q: "Thủ đô của đất nước Australia (Úc) là thành phố nào?", opts: ["Canberra", "Sydney", "Melbourne", "Brisbane"], a: 0, exp: "Canberra mới là thủ đô của Úc, không phải Sydney." },
-  { cat: "Địa danh thế giới", q: "Kênh đào Suez nối liền Biển Địa Trung Hải với biển nào?", opts: ["Biển Đỏ", "Biển Đen", "Biển Ả Rập", "Biển Caspi"], a: 0, exp: "Kênh đào Suez ở Ai Cập nối Địa Trung Hải với Biển Đỏ." },
-  { cat: "Địa danh thế giới", q: "Ngọn núi cao nhất Nhật Bản là ngọn núi nào?", opts: ["Núi Phú Sĩ", "Núi Kita", "Núi Aso", "Núi Tate"], a: 0, exp: "Núi Phú Sĩ (Fuji) cao 3.776m là biểu tượng của Nhật Bản." },
-  { cat: "Địa danh thế giới", q: "Quần thể đền Angkor Wat là di sản nổi tiếng của quốc gia nào?", opts: ["Campuchia", "Thái Lan", "Lào", "Myanmar"], a: 0, exp: "Angkor Wat nằm tại tỉnh Siem Reap, Campuchia." },
-  { cat: "Địa danh thế giới", q: "Sa mạc nóng lớn nhất thế giới nằm ở châu lục nào?", opts: ["Châu Phi (Sahara)", "Châu Á (Gobi)", "Châu Úc", "Châu Mỹ"], a: 0, exp: "Sa mạc Sahara trải rộng khắp Bắc Phi." },
-  { cat: "Địa danh thế giới", q: "Đảo ngọc Phú Quốc thuộc tỉnh nào của Việt Nam?", opts: ["Kiên Giang", "Cà Mau", "Bạc Liêu", "Sóc Trăng"], a: 0, exp: "Thành phố đảo Phú Quốc trực thuộc tỉnh Kiên Giang." },
-  { cat: "Địa danh thế giới", q: "Quốc gia nào được mệnh danh là 'Đất nước triệu voi'?", opts: ["Lào", "Thái Lan", "Campuchia", "Ấn Độ"], a: 0, exp: "Lào xưa có tên vương quốc Lan Xang nghĩa là Triệu Voi." },
-  { cat: "Địa danh thế giới", q: "Dòng sông nào dài nhất thế giới?", opts: ["Sông Nile", "Sông Amazon", "Sông Trường Giang", "Sông Mississippi"], a: 0, exp: "Sông Nile ở châu Phi dài khoảng 6.650 km." },
-  { cat: "Địa danh thế giới", q: "Thủ đô của Canada là thành phố nào?", opts: ["Ottawa", "Toronto", "Vancouver", "Montreal"], a: 0, exp: "Ottawa là thủ đô hành chính của Canada." },
 
-  // --- 3. VĂN HÓA & ẨM THỰC (20 CÂU) ---
   { cat: "Văn hóa & Ẩm thực", q: "Trang phục truyền thống Kimono là biểu tượng của quốc gia nào?", opts: ["Nhật Bản", "Hàn Quốc", "Trung Quốc", "Thái Lan"], a: 0, exp: "Kimono là quốc phục truyền thống của Nhật Bản." },
   { cat: "Văn hóa & Ẩm thực", q: "Lễ hội té nước Songkran diễn ra vào tháng 4 hàng năm ở nước nào?", opts: ["Thái Lan", "Lào", "Campuchia", "Myanmar"], a: 0, exp: "Songkran là Tết cổ truyền nổi tiếng của Thái Lan." },
   { cat: "Văn hóa & Ẩm thực", q: "Món ăn Kimchi nổi tiếng có nguồn gốc từ quốc gia nào?", opts: ["Hàn Quốc", "Nhật Bản", "Trung Quốc", "Mông Cổ"], a: 0, exp: "Kimchi là món ăn truyền thống đặc trưng của Hàn Quốc." },
-  { cat: "Văn hóa & Ẩm thực", q: "Điệu nhảy Tango nổi tiếng bắt nguồn từ khu vực nào?", opts: ["Argentina & Uruguay", "Tây Ban Nha", "Mexico", "Cuba"], a: 0, exp: "Tango ra đời tại vùng lưu vực sông Río de la Plata." },
-  { cat: "Văn hóa & Ẩm thực", q: "Lễ hội Halloween được tổ chức vào ngày nào hàng năm?", opts: ["31/10", "30/10", "01/11", "02/11"], a: 0, exp: "Halloween diễn ra vào đêm 31 tháng 10." },
-  { cat: "Văn hóa & Ẩm thực", q: "Món Pizza Margherita truyền thống có 3 màu tượng trưng cho quốc kỳ nước nào?", opts: ["Ý", "Pháp", "Mexico", "Hungary"], a: 0, exp: "Đỏ (cà chua), trắng (phô mai), xanh (húng quế) tượng trưng cho cờ Ý." },
-  { cat: "Văn hóa & Ẩm thực", q: "Đơn vị tiền tệ chính thức của Nhật Bản là gì?", opts: ["Yên", "Won", "Nhân dân tệ", "Baht"], a: 0, exp: "Đồng Yên (JPY) là tiền tệ của Nhật Bản." },
-  { cat: "Văn hóa & Ẩm thực", q: "Món phở truyền thống của Việt Nam thường dùng loại bánh nào?", opts: ["Bánh phở làm từ bột gạo", "Mì sợi trứng", "Bún tươi sợi tròn", "Miến dong"], a: 0, exp: "Bánh phở được tráng từ bột gạo tẻ." },
-  { cat: "Văn hóa & Ẩm thực", q: "Lễ hội ánh sáng Diwali là lễ hội lớn nhất của quốc gia nào?", opts: ["Ấn Độ", "Thái Lan", "Indonesia", "Trung Quốc"], a: 0, exp: "Diwali là lễ hội ánh sáng thiêng liêng của người Ấn Độ." },
-  { cat: "Văn hóa & Ẩm thực", q: "Trong văn hóa Việt Nam, Tết Hàn Thực (mùng 3/3 âm lịch) thường cúng món gì?", opts: ["Bánh trôi, bánh chay", "Bánh chưng, bánh tét", "Bánh trung thu", "Bánh cốm"], a: 0, exp: "Bánh trôi bánh chay là đặc trưng ngày Tết Hàn Thực 3/3." },
-  { cat: "Văn hóa & Ẩm thực", q: "Món Sushi nổi tiếng của Nhật Bản kết hợp hải sản sống với nguyên liệu chính nào?", opts: ["Cơm trộn giấm", "Mì udon", "Đậu hũ non", "Bánh gạo nếp"], a: 0, exp: "Sushi gồm cơm trộn giấm (shari) kết hợp hải sản hoặc rau củ." },
-  { cat: "Văn hóa & Ẩm thực", q: "Đơn vị tiền tệ của Hàn Quốc có tên là gì?", opts: ["Won", "Yên", "Ringgit", "Peso"], a: 0, exp: "Đồng Won (KRW) là đơn vị tiền tệ Hàn Quốc." },
-  { cat: "Văn hóa & Ẩm thực", q: "Trang phục truyền thống của phụ nữ Hàn Quốc gọi là gì?", opts: ["Hanbok", "Kimono", "Sari", "Sườn xám"], a: 0, exp: "Hanbok là trang phục truyền thống của Hàn Quốc." },
-  { cat: "Văn hóa & Ẩm thực", q: "Món ăn nào của Huế đã được đưa vào từ điển tiếng Anh như một danh từ riêng?", opts: ["Bún bò Huế", "Bánh bột lọc", "Cơm hến", "Chè hạt sen"], a: 0, exp: "Bún bò Huế là niềm tự hào ẩm thực cố đô." },
-  { cat: "Văn hóa & Ẩm thực", q: "Lễ hội đua bò tót San Fermín nổi tiếng diễn ra ở quốc gia nào?", opts: ["Tây Ban Nha", "Bồ Đào Nha", "Brazil", "Mexico"], a: 0, exp: "Lễ hội diễn ra hàng năm tại Pamplona, Tây Ban Nha." },
-  { cat: "Văn hóa & Ẩm thực", q: "Cà phê trứng là thức uống đặc sản trứ danh của thành phố nào ở Việt Nam?", opts: ["Hà Nội", "Đà Lạt", "Buôn Ma Thuột", "Hội An"], a: 0, exp: "Cà phê trứng ra đời tại Hà Nội vào những năm 1940." },
   { cat: "Văn hóa & Ẩm thực", q: "Nghệ thuật gấp giấy Origami có nguồn gốc từ nước nào?", opts: ["Nhật Bản", "Trung Quốc", "Hàn Quốc", "Việt Nam"], a: 0, exp: "Origami là nghệ thuật gấp giấy truyền thống Nhật Bản." },
-  { cat: "Văn hóa & Ẩm thực", q: "Loại gia vị đắt đỏ nhất thế giới được mệnh danh là 'vàng đỏ' là gì?", opts: ["Nhụy hoa nghệ tây (Saffron)", "Vani Madagascar", "Quế Trà My", "Tiêu đen Phú Quốc"], a: 0, exp: "Saffron được thu hoạch thủ công từ nhụy hoa nghệ tây." },
 
-  // --- 4. ÂM NHẠC (20 CÂU) ---
   { cat: "Âm nhạc", q: "Nhóm nhạc nam Hàn Quốc nào sở hữu bản hit toàn cầu 'Dynamite'?", opts: ["BTS", "EXO", "BLACKPINK", "BIGBANG"], a: 0, exp: "'Dynamite' là bản hit tiếng Anh đình đám của BTS." },
   { cat: "Âm nhạc", q: "Ai được mệnh danh là 'Ông hoàng nhạc Pop' (King of Pop)?", opts: ["Michael Jackson", "Elvis Presley", "Prince", "Freddie Mercury"], a: 0, exp: "Michael Jackson là Ông hoàng nhạc Pop." },
   { cat: "Âm nhạc", q: "Nhạc cụ truyền thống nào của Việt Nam chỉ có duy nhất 1 dây?", opts: ["Đàn bầu", "Đàn tranh", "Đàn nguyệt", "Đàn tỳ bà"], a: 0, exp: "Đàn bầu (độc huyền cầm) chỉ có duy nhất 1 dây." },
-  { cat: "Âm nhạc", q: "Nhà soạn nhạc thiên tài nào vẫn sáng tác giao hưởng dù bị mất thính lực?", opts: ["Beethoven", "Mozart", "Bach", "Chopin"], a: 0, exp: "Ludwig van Beethoven bị điếc ở giai đoạn cuối đời nhưng vẫn sáng tác." },
-  { cat: "Âm nhạc", q: "Ca sĩ Việt Nam nào là chủ nhân của bản hit 'Lạc Trôi' và 'Hãy Trao Cho Anh'?", opts: ["Sơn Tùng M-TP", "Đen Vâu", "Hoàng Thùy Linh", "Soobin"], a: 0, exp: "Cả hai ca khúc đều của Sơn Tùng M-TP." },
-  { cat: "Âm nhạc", q: "Ban nhạc huyền thoại The Beatles đến từ thành phố nào của nước Anh?", opts: ["Liverpool", "London", "Manchester", "Birmingham"], a: 0, exp: "The Beatles thành lập tại Liverpool năm 1960." },
-  { cat: "Âm nhạc", q: "Nhóm nhạc nữ K-Pop nào thể hiện bản hit 'How You Like That' và 'Pink Venom'?", opts: ["BLACKPINK", "TWICE", "aespa", "NewJeans"], a: 0, exp: "Hai ca khúc đều thuộc về nhóm BLACKPINK." },
   { cat: "Âm nhạc", q: "Ai là tác giả của ca khúc 'Tiến Quân Ca' (Quốc ca Việt Nam)?", opts: ["Văn Cao", "Phạm Tuyên", "Trịnh Công Sơn", "Đỗ Nhuận"], a: 0, exp: "Nhạc sĩ Văn Cao sáng tác Tiến Quân Ca năm 1944." },
-  { cat: "Âm nhạc", q: "Nữ ca sĩ nào giành nhiều giải Grammy nhất lịch sử tính đến hiện nay?", opts: ["Beyoncé", "Taylor Swift", "Adele", "Rihanna"], a: 0, exp: "Beyoncé giữ kỷ lục với 32 tượng vàng Grammy." },
-  { cat: "Âm nhạc", q: "Ca khúc 'See Tình' gây bão toàn cầu của Việt Nam do ca sĩ nào thể hiện?", opts: ["Hoàng Thùy Linh", "Mỹ Tâm", "Bích Phương", "Hòa Minzy"], a: 0, exp: "'See Tình' nằm trong album LINK của Hoàng Thùy Linh." },
-  { cat: "Âm nhạc", q: "Đàn Piano tiêu chuẩn có tổng cộng bao nhiêu phím (cả trắng và đen)?", opts: ["88 phím", "76 phím", "61 phím", "92 phím"], a: 0, exp: "Đàn piano chuẩn gồm 52 phím trắng và 36 phím đen (tổng 88)." },
-  { cat: "Âm nhạc", q: "Ai được mệnh danh là 'Ông hoàng nhạc Rock and Roll'?", opts: ["Elvis Presley", "Chuck Berry", "John Lennon", "David Bowie"], a: 0, exp: "Elvis Presley là biểu tượng của dòng nhạc Rock and Roll." },
-  { cat: "Âm nhạc", q: "Ca khúc 'Despacito' gây sốt toàn cầu được hát chủ yếu bằng ngôn ngữ nào?", opts: ["Tiếng Tây Ban Nha", "Tiếng Bồ Đào Nha", "Tiếng Ý", "Tiếng Pháp"], a: 0, exp: "Luis Fonsi và Daddy Yankee hát ca khúc này bằng tiếng Tây Ban Nha." },
-  { cat: "Âm nhạc", q: "Không gian văn hóa Cồng Chiêng là di sản nổi tiếng của vùng nào ở Việt Nam?", opts: ["Tây Nguyên", "Tây Bắc", "Đồng bằng sông Cửu Long", "Duyên hải miền Trung"], a: 0, exp: "Không gian văn hóa Cồng Chiêng Tây Nguyên là di sản UNESCO." },
-  { cat: "Âm nhạc", q: "Bản giao hưởng 'Hồ Thiên Nga' là kiệt tác của nhà soạn nhạc người Nga nào?", opts: ["Tchaikovsky", "Rachmaninoff", "Stravinsky", "Prokofiev"], a: 0, exp: "Pyotr Ilyich Tchaikovsky sáng tác vở ballet Hồ Thiên Nga." },
-  { cat: "Âm nhạc", q: "Ca khúc 'Gangnam Style' năm 2012 là của nghệ sĩ Hàn Quốc nào?", opts: ["PSY", "Rain", "G-Dragon", "Zico"], a: 0, exp: "PSY tạo nên cơn sốt điệu nhảy ngựa Gangnam Style." },
-  { cat: "Âm nhạc", q: "Dân ca Quan họ là loại hình âm nhạc truyền thống đặc trưng của tỉnh nào?", opts: ["Bắc Ninh", "Thái Bình", "Nam Định", "Phú Thọ"], a: 0, exp: "Quan họ Bắc Ninh đã được UNESCO vinh danh là di sản phi vật thể." },
-  { cat: "Âm nhạc", q: "Taylor Swift đặt tên cho chuyến lưu diễn vòng quanh thế giới phá mọi kỷ lục là gì?", opts: ["The Eras Tour", "Reputation Tour", "1989 World Tour", "Lover Fest"], a: 0, exp: "The Eras Tour là tour diễn có doanh thu cao nhất lịch sử." },
 
-  // --- 5. KHOA HỌC & CÔNG NGHỆ (22 CÂU) ---
   { cat: "Khoa học & Công nghệ", q: "Hành tinh nào gần Mặt Trời nhất trong Hệ Mặt Trời?", opts: ["Sao Thủy", "Sao Kim", "Sao Hỏa", "Trái Đất"], a: 0, exp: "Sao Thủy (Mercury) nằm gần Mặt Trời nhất." },
   { cat: "Khoa học & Công nghệ", q: "Nguyên tố khí nào chiếm tỷ lệ lớn nhất trong bầu khí quyển Trái Đất?", opts: ["Nitơ", "Oxy", "Cacbonic", "Hydro"], a: 0, exp: "Nitơ chiếm khoảng 78% khí quyển Trái Đất." },
-  { cat: "Khoa học & Công nghệ", q: "Loài động vật nào chạy nhanh nhất trên cạn?", opts: ["Báo săn (Cheetah)", "Sư tử", "Linh dương", "Ngựa vằn"], a: 0, exp: "Báo săn đạt tốc độ 110–120 km/h." },
-  { cat: "Khoa học & Công nghệ", q: "Hành tinh nào lớn nhất trong Hệ Mặt Trời?", opts: ["Sao Mộc", "Sao Thổ", "Sao Thiên Vương", "Sao Hải Vương"], a: 0, exp: "Sao Mộc (Jupiter) có khối lượng gấp hơn 2,5 lần tất cả hành tinh khác cộng lại." },
-  { cat: "Khoa học & Công nghệ", q: "Tốc độ ánh sáng trong chân không xấp xỉ bao nhiêu km/giây?", opts: ["300.000 km/s", "150.000 km/s", "30.000 km/s", "1.000.000 km/s"], a: 0, exp: "Ánh sáng truyền đi với vận tốc khoảng 299.792 km/s." },
   { cat: "Khoa học & Công nghệ", q: "Ngôn ngữ lập trình nào được đặt tên theo một nhóm hài kịch của Anh?", opts: ["Python", "Java", "C++", "Ruby"], a: 0, exp: "Guido van Rossum đặt tên Python theo nhóm hài Monty Python." },
-  { cat: "Khoa học & Công nghệ", q: "Ký hiệu hóa học của nguyên tố Vàng là gì?", opts: ["Au", "Ag", "Fe", "Cu"], a: 0, exp: "Au bắt nguồn từ tiếng Latin 'Aurum' nghĩa là vàng." },
-  { cat: "Khoa học & Công nghệ", q: "Cơ quan nào trong cơ thể người tiêu thụ nhiều năng lượng và oxy nhất?", opts: ["Não bộ", "Tim", "Gan", "Phổi"], a: 0, exp: "Não chỉ chiếm 2% trọng lượng cơ thể nhưng dùng tới 20% năng lượng." },
-  { cat: "Khoa học & Công nghệ", q: "Ai là người phát minh ra bóng đèn sợi đốt thương mại đầu tiên?", opts: ["Thomas Edison", "Nikola Tesla", "Alexander Graham Bell", "Isaac Newton"], a: 0, exp: "Thomas Edison hoàn thiện bóng đèn sợi đốt năm 1879." },
-  { cat: "Khoa học & Công nghệ", q: "Đơn vị đo cường độ dòng điện trong hệ SI là gì?", opts: ["Ampe (A)", "Vôn (V)", "Ôm (Ω)", "Oát (W)"], a: 0, exp: "Ampe được đặt theo nhà vật lý người Pháp André-Marie Ampère." },
-  { cat: "Khoa học & Công nghệ", q: "Loài chim nào duy nhất có thể bay lùi?", opts: ["Chim ruồi", "Chim đại bàng", "Chim cánh cụt", "Chim bồ câu"], a: 0, exp: "Chim ruồi có cấu tạo khớp cánh đặc biệt giúp bay lùi và đứng yên trên không." },
   { cat: "Khoa học & Công nghệ", q: "Trong tin học, 1 Byte bằng bao nhiêu Bit?", opts: ["8 bit", "4 bit", "16 bit", "10 bit"], a: 0, exp: "1 Byte = 8 bit." },
-  { cat: "Khoa học & Công nghệ", q: "Hành tinh nào được mệnh danh là 'Hành tinh Đỏ'?", opts: ["Sao Hỏa", "Sao Kim", "Sao Thủy", "Sao Thổ"], a: 0, exp: "Bề mặt Sao Hỏa chứa nhiều oxit sắt tạo nên màu đỏ đặc trưng." },
-  { cat: "Khoa học & Công nghệ", q: "Vitamin nào được cơ thể tổng hợp tự nhiên khi tiếp xúc với ánh nắng mặt trời?", opts: ["Vitamin D", "Vitamin C", "Vitamin A", "Vitamin B12"], a: 0, exp: "Tia UVB giúp da tổng hợp Vitamin D3." },
-  { cat: "Khoa học & Công nghệ", q: "Ai là người đề xuất Thuyết Tương Đối nổi tiếng?", opts: ["Albert Einstein", "Stephen Hawking", "Galileo Galilei", "Marie Curie"], a: 0, exp: "Albert Einstein công bố Thuyết tương đối hẹp (1905) và rộng (1915)." },
-  { cat: "Khoa học & Công nghệ", q: "Kim loại nào dẫn điện tốt nhất ở điều kiện nhiệt độ phòng?", opts: ["Bạc (Ag)", "Đồng (Cu)", "Vàng (Au)", "Nhôm (Al)"], a: 0, exp: "Bạc dẫn điện tốt nhất, sau đó mới đến Đồng và Vàng." },
-  { cat: "Khoa học & Công nghệ", q: "Loài động vật có vú nào lớn nhất từng tồn tại trên Trái Đất?", opts: ["Cá voi xanh", "Voi châu Phi", "Khủng long bạo chúa", "Cá mập trắng"], a: 0, exp: "Cá voi xanh có thể dài tới 30m và nặng hơn 170 tấn." },
-  { cat: "Khoa học & Công nghệ", q: "Phím tắt nào dùng để làm mới (tải lại) trang web và xóa bộ nhớ đệm trên Chrome Windows?", opts: ["Ctrl + F5", "Ctrl + S", "Ctrl + P", "Alt + F4"], a: 0, exp: "Ctrl + F5 (hoặc Ctrl + Shift + R) ép trình duyệt tải mới hoàn toàn." },
 
-  // --- 6. LỊCH SỬ & VĂN HỌC (20 CÂU) ---
   { cat: "Lịch sử & Văn học", q: "Ai là tác giả của kiệt tác 'Truyện Kiều'?", opts: ["Nguyễn Du", "Nguyễn Trãi", "Hồ Xuân Hương", "Nguyễn Đình Chiểu"], a: 0, exp: "Đại thi hào Nguyễn Du sáng tác Truyện Kiều." },
   { cat: "Lịch sử & Văn học", q: "Vị vua nào đã dời đô từ Hoa Lư về thành Đại La và đổi tên thành Thăng Long năm 1010?", opts: ["Lý Thái Tổ", "Lý Thánh Tông", "Trần Nhân Tông", "Lê Lợi"], a: 0, exp: "Lý Công Uẩn (Lý Thái Tổ) ban Chiếu dời đô năm 1010." },
   { cat: "Lịch sử & Văn học", q: "Chiến thắng Điện Biên Phủ 'lừng lẫy năm châu, chấn động địa cầu' diễn ra vào năm nào?", opts: ["1954", "1945", "1968", "1975"], a: 0, exp: "Chiến thắng Điện Biên Phủ diễn ra ngày 7/5/1954." },
-  { cat: "Lịch sử & Văn học", q: "Vị tướng nào 3 lần lãnh đạo quân dân nhà Trần đánh thắng quân Nguyên - Mông?", opts: ["Trần Hưng Đạo", "Trần Quang Khải", "Phạm Ngũ Lão", "Lý Thường Kiệt"], a: 0, exp: "Hưng Đạo Đại Vương Trần Quốc Tuấn chỉ huy kháng chiến chống Nguyên Mông." },
-  { cat: "Lịch sử & Văn học", q: "Tác phẩm 'Dế Mèn phiêu lưu ký' là của nhà văn Việt Nam nào?", opts: ["Tô Hoài", "Nam Cao", "Ngô Tất Tố", "Vũ Trọng Phụng"], a: 0, exp: "Nhà văn Tô Hoài viết Dế Mèn phiêu lưu ký năm 1941." },
-  { cat: "Lịch sử & Văn học", q: "Vở kịch bi kịch nổi tiếng 'Romeo và Juliet' là của đại văn hào người Anh nào?", opts: ["William Shakespeare", "Charles Dickens", "Arthur Conan Doyle", "George Orwell"], a: 0, exp: "William Shakespeare sáng tác Romeo và Juliet vào thế kỷ 16." },
-  { cat: "Lịch sử & Văn học", q: "Bác Hồ đọc bản Tuyên ngôn Độc lập khai sinh nước Việt Nam Dân chủ Cộng hòa tại đâu?", opts: ["Quảng trường Ba Đình", "Nhà hát Lớn Hà Nội", "Hồ Hoàn Kiếm", "Bến Nhà Rồng"], a: 0, exp: "Ngày 2/9/1945 tại Quảng trường Ba Đình, Hà Nội." },
-  { cat: "Lịch sử & Văn học", q: "Nhân vật thám tử lừng danh Sherlock Holmes sống tại địa chỉ nào ở London?", opts: ["221B phố Baker", "10 phố Downing", "221A phố Oxford", "15 phố Wall"], a: 0, exp: "221B Baker Street là địa chỉ nổi tiếng của Sherlock Holmes." },
-  { cat: "Lịch sử & Văn học", q: "Bộ tiểu thuyết 'Harry Potter' gồm có tổng cộng bao nhiêu tập chính?", opts: ["7 tập", "5 tập", "6 tập", "8 tập"], a: 0, exp: "Nhà văn J.K. Rowling viết 7 tập truyện Harry Potter." },
-  { cat: "Lịch sử & Văn học", q: "Tác phẩm 'Bình Ngô đại cáo' được Nguyễn Trãi viết thay lời vị vua nào?", opts: ["Lê Lợi", "Quang Trung", "Lý Thường Kiệt", "Đinh Tiên Hoàng"], a: 0, exp: "Nguyễn Trãi thừa lệnh Lê Lợi soạn Bình Ngô đại cáo năm 1428." },
-  { cat: "Lịch sử & Văn học", q: "Vị hoàng đế nào của Việt Nam đại phá 29 vạn quân Thanh vào mùa xuân năm Kỷ Dậu 1789?", opts: ["Quang Trung (Nguyễn Huệ)", "Gia Long", "Lê Thánh Tông", "Ngô Quyền"], a: 0, exp: "Vua Quang Trung thần tốc tiến quân giải phóng Thăng Long Tết Kỷ Dậu 1789." },
-  { cat: "Lịch sử & Văn học", q: "Con tàu huyền thoại nào bị chìm ở Bắc Đại Tây Dương năm 1912 sau khi đâm vào băng trôi?", opts: ["RMS Titanic", "HMS Victory", "Queen Mary", "Lusitania"], a: 0, exp: "Tàu Titanic chìm vào đêm 14 rạng sáng 15/4/1912." },
-  { cat: "Lịch sử & Văn học", q: "Ai là tác giả của tác phẩm 'Tắt đèn' với nhân vật chị Dậu?", opts: ["Ngô Tất Tố", "Nam Cao", "Nguyễn Công Hoan", "Thạch Lam"], a: 0, exp: "Tiểu thuyết Tắt đèn của Ngô Tất Tố xuất bản năm 1937." },
-  { cat: "Lịch sử & Văn học", q: "Nữ anh hùng nào đã phất cờ khởi nghĩa cùng em gái đánh đuổi quân Đông Hán năm 40?", opts: ["Trưng Trắc & Trưng Nhị", "Bà Triệu", "Bùi Thị Xuân", "Nguyên phi Ỷ Lan"], a: 0, exp: "Hai Bà Trưng khởi nghĩa tại Hát Môn năm 40 sau Công nguyên." },
-  { cat: "Lịch sử & Văn học", q: "Con người lần đầu tiên đặt chân lên Mặt Trăng vào năm nào?", opts: ["1969", "1961", "1972", "1957"], a: 0, exp: "Phi hành gia Neil Armstrong đặt chân lên Mặt Trăng ngày 20/7/1969." },
-  { cat: "Lịch sử & Văn học", q: "Tác phẩm 'Lão Hạc' và 'Chí Phèo' là của nhà văn hiện thực xuất sắc nào?", opts: ["Nam Cao", "Vũ Trọng Phụng", "Kim Lân", "Nguyên Hồng"], a: 0, exp: "Nam Cao là bậc thầy truyện ngắn hiện thực phê phán Việt Nam." }
+  { cat: "Lịch sử & Văn học", q: "Vị tướng nào 3 lần lãnh đạo quân dân nhà Trần đánh thắng quân Nguyên - Mông?", opts: ["Trần Hưng Đạo", "Trần Quang Khải", "Phạm Ngũ Lão", "Lý Thường Kiệt"], a: 0, exp: "Hưng Đạo Đại Vương Trần Quốc Tuấn chỉ huy kháng chiến chống Nguyên Mông." }
 ];
 
-// ==================== QUẢN LÝ TRẠNG THÁI PHÒNG & CHỐNG LẶP ĐỀ ====================
+// ==================== GỌI AI AGENT QUA CLOUDFLARE WORKER ====================
+async function generateQuestionsWithAgent(topic, historyList) {
+  const avoidSnippet = historyList.length > 0
+    ? `TUYỆT ĐỐI KHÔNG lặp lại các câu hỏi đã dùng sau đây: ${historyList.slice(-45).join(" | ")}.`
+    : "";
+
+  const prompt = `Bạn là một AI Question Agent chuyên thiết kế đề thi trắc nghiệm tốc độ cao (10 giây/câu) cho trò chơi đấu trí 4 người.
+Hãy tạo đúng 30 câu hỏi trắc nghiệm bằng tiếng Việt về chủ đề: "${topic}".
+Yêu cầu bắt buộc:
+1. Câu hỏi ngắn gọn, rõ ràng, thú vị, có độ phân hóa từ dễ đến khó để người chơi đọc và trả lời kịp trong 10 giây.
+2. Mỗi câu có đúng 4 lựa chọn ngắn gọn (mảng opts gồm 4 chuỗi), trong đó chỉ có 1 đáp án đúng duy nhất (a là chỉ số 0, 1, 2 hoặc 3).
+3. Trường "exp" giải thích ngắn gọn lý do đúng trong 1 câu (dưới 20 từ).
+4. Trường "cat" ghi tên chủ đề ngắn gọn.
+5. Các câu hỏi phải đa dạng khía cạnh, không trùng ý nhau. ${avoidSnippet}
+
+Trả về duy nhất một mảng JSON gồm 30 object theo đúng schema:
+[{"cat": "string", "q": "string", "opts": ["string", "string", "string", "string"], "a": 0, "exp": "string"}]`;
+
+  const response = await fetch(AI_AGENT_WORKER_URL, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      contents: [{ parts: [{ text: prompt }] }],
+      generationConfig: {
+        temperature: 0.9,
+        responseMimeType: "application/json"
+      }
+    })
+  });
+
+  if (!response.ok) {
+    const errText = await response.text();
+    throw new Error(`Worker lỗi (${response.status}): ${errText.slice(0, 100)}`);
+  }
+
+  const data = await response.json();
+  if (data.error) {
+    throw new Error(data.error.message || JSON.stringify(data.error));
+  }
+
+  const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+  if (!rawText) throw new Error("Agent không trả về dữ liệu câu hỏi.");
+
+  const parsed = JSON.parse(rawText);
+  if (!Array.isArray(parsed) || parsed.length < 10) {
+    throw new Error("Dữ liệu câu hỏi Agent trả về chưa đủ số lượng.");
+  }
+
+  return parsed.slice(0, 30).map(item => ({
+    cat: String(item.cat || topic),
+    q: String(item.q || ""),
+    opts: Array.isArray(item.opts) && item.opts.length === 4 ? item.opts.map(String) : ["A", "B", "C", "D"],
+    a: (typeof item.a === "number" && item.a >= 0 && item.a <= 3) ? item.a : 0,
+    exp: String(item.exp || "")
+  }));
+}
+
+// ==================== QUẢN LÝ TRẠNG THÁI PHÒNG & CHỐNG LẶP CHUỖI ====================
 let roomRef = null;
 let roomCode = null;
 let isHost = false;
@@ -447,8 +431,6 @@ let myId = "U-" + Math.random().toString(36).substring(2, 9);
 let timerLoop = null;
 let revealTimeout = null;
 let autoEndTimeout = null;
-
-// Lưu lịch sử các câu hỏi đã xuất hiện ở các ván trước trong phòng này để không lặp lại
 let usedQuestionTexts = new Set();
 
 function defaultState() {
@@ -475,7 +457,6 @@ window.addEventListener("DOMContentLoaded", () => {
   renderPlayersRow();
 });
 
-// ==================== THUẬT TOÁN TRÁO ĐỀ & TRÁO ĐÁP ÁN CHỐNG LẶP CHUỖI ====================
 function fisherYatesShuffle(arr) {
   const copy = [...arr];
   for (let i = copy.length - 1; i > 0; i--) {
@@ -485,13 +466,12 @@ function fisherYatesShuffle(arr) {
   return copy;
 }
 
-// Tráo ngẫu nhiên vị trí 4 đáp án A/B/C/D cho 1 câu hỏi và ép đáp án đúng khác câu liền trước
+// Xáo trộn vị trí A/B/C/D và cấm 2 câu liền nhau có cùng đáp án đúng
 function randomizeQuestionOptions(rawItem, forbiddenCorrectIndex) {
   const correctText = rawItem.opts[rawItem.a];
   let shuffledOpts = fisherYatesShuffle(rawItem.opts);
   let newCorrectIdx = shuffledOpts.indexOf(correctText);
 
-  // Nếu vị trí đáp án đúng trùng với câu trước đó -> đổi chỗ nó sang một vị trí khác
   if (forbiddenCorrectIndex !== -1 && newCorrectIdx === forbiddenCorrectIndex) {
     const candidates = [0, 1, 2, 3].filter(idx => idx !== forbiddenCorrectIndex);
     const targetIdx = candidates[Math.floor(Math.random() * candidates.length)];
@@ -508,7 +488,7 @@ function randomizeQuestionOptions(rawItem, forbiddenCorrectIndex) {
   };
 }
 
-// ==================== TẠO PHÒNG (HOST) ====================
+// ==================== TẠO PHÒNG & VÀO PHÒNG ====================
 async function initHost() {
   const name = document.getElementById("my-name").value.trim() || "Chủ phòng";
   const code = "Q4-" + Math.random().toString(36).substring(2, 6).toUpperCase();
@@ -540,7 +520,6 @@ async function initHost() {
   }
 }
 
-// ==================== VÀO PHÒNG (GUEST) ====================
 async function initGuest() {
   const name = document.getElementById("my-name").value.trim() || ("Bạn " + Math.floor(Math.random()*90+10));
   const code = document.getElementById("join-code").value.trim().toUpperCase();
@@ -605,7 +584,6 @@ function enterRoomUI(asHost) {
   document.getElementById("btn-leave-room").style.display = asHost ? "none" : "inline-block";
 }
 
-// ==================== LẮNG NGHE REALTIME TỨC THÌ ====================
 function attachRealtimeListener() {
   if (!roomRef) return;
   roomRef.off();
@@ -743,7 +721,7 @@ function resetToHome(statusMsg = "") {
   document.getElementById("lbl-timer").style.color = "#fbbf24";
   document.getElementById("timer-fill").style.width = "100%";
   document.getElementById("timer-fill").style.background = "#10b981";
-  document.getElementById("lbl-question").innerText = 'Bấm "Tạo Phòng" (hoặc nhập Mã phòng bạn bè gửi) rồi chọn chủ đề ở trên. Khi đủ người, Chủ phòng bấm "Bắt Đầu (30 Câu)" để cả 4 cùng thi!';
+  document.getElementById("lbl-question").innerText = 'Bấm "Tạo Phòng" (hoặc nhập Mã phòng bạn bè gửi) rồi chọn chủ đề ở trên. Khi đủ người, Chủ phòng bấm "Bắt Đầu (30 Câu)" để AI Agent soạn đề cho cả 4 cùng thi!';
   document.getElementById("explain-banner").style.display = "none";
   document.getElementById("answers-grid").innerHTML = `
     <button class="ans-btn" disabled><span class="ans-tag">A</span><span>Đáp án A</span></button>
@@ -779,59 +757,67 @@ function searchTopic() {
   setStatus(`🔍 Đã đặt đề thi chung cho cả phòng: "${val}"`);
 }
 
-// ==================== BẮT ĐẦU TRẬN ĐẤU 30 CÂU (TRÁO ĐỀ THÔNG MINH) ====================
+// ==================== BẮT ĐẦU TRẬN ĐẤU (GỌI AI AGENT QUA WORKER) ====================
 async function startMatch() {
   if (!isHost || !roomRef) return;
-  const topic = state.sharedTopic.toLowerCase();
+  const btnStart = document.getElementById("btn-start");
+  btnStart.disabled = true;
 
-  // 1. Lọc câu hỏi khớp chủ đề
-  let matching = [];
-  let others = [];
+  let rawDeck = null;
 
-  if (topic === "tất cả chủ đề") {
-    matching = [...QUESTION_BANK];
-  } else {
-    const words = topic.split(/\s+/).filter(w => w.length > 2);
-    QUESTION_BANK.forEach(item => {
-      const catLow = item.cat.toLowerCase();
-      const qLow = item.q.toLowerCase();
-      const isMatch = catLow.includes(topic) || qLow.includes(topic) ||
-        words.some(w => catLow.includes(w) || qLow.includes(w));
-      if (isMatch) matching.push(item);
-      else others.push(item);
-    });
+  try {
+    setStatus(`🤖 AI Question Agent đang soạn 30 câu hỏi mới về "${state.sharedTopic}"... (khoảng 4–6 giây)`);
+    document.getElementById("lbl-question").innerText = `🤖 AI Question Agent đang soạn bộ đề "${state.sharedTopic}" cho cả 4 người... Vui lòng đợi vài giây!`;
+    rawDeck = await generateQuestionsWithAgent(state.sharedTopic, Array.from(usedQuestionTexts));
+    setStatus(`✨ AI Agent đã soạn xong 30 câu hỏi độc bản!`);
+  } catch (err) {
+    console.warn("AI Agent fallback:", err);
+    setStatus(`⚠️ ${err.message} — Tự động chuyển sang kho đề có sẵn.`);
   }
 
-  // 2. Ưu tiên bốc câu chưa từng ra ở ván trước (Fresh) trước, sau đó mới tới câu đã chơi (Seen)
-  const freshMatching = fisherYatesShuffle(matching.filter(x => !usedQuestionTexts.has(x.q)));
-  const seenMatching  = fisherYatesShuffle(matching.filter(x => usedQuestionTexts.has(x.q)));
-  const freshOthers   = fisherYatesShuffle(others.filter(x => !usedQuestionTexts.has(x.q)));
-  const seenOthers    = fisherYatesShuffle(others.filter(x => usedQuestionTexts.has(x.q)));
+  // Fallback nếu Worker gặp sự cố
+  if (!rawDeck) {
+    const topic = state.sharedTopic.toLowerCase();
+    let matching = [];
+    let others = [];
 
-  const orderedPool = [...freshMatching, ...seenMatching, ...freshOthers, ...seenOthers];
+    if (topic === "tất cả chủ đề") {
+      matching = [...QUESTION_BANK];
+    } else {
+      const words = topic.split(/\s+/).filter(w => w.length > 2);
+      QUESTION_BANK.forEach(item => {
+        const catLow = item.cat.toLowerCase();
+        const qLow = item.q.toLowerCase();
+        const isMatch = catLow.includes(topic) || qLow.includes(topic) ||
+          words.some(w => catLow.includes(w) || qLow.includes(w));
+        if (isMatch) matching.push(item);
+        else others.push(item);
+      });
+    }
 
-  // Nếu đã dùng gần hết kho 120+ câu thì reset lịch sử để vòng mới lại tươi nguyên
-  if (usedQuestionTexts.size >= QUESTION_BANK.length - 15) {
-    usedQuestionTexts.clear();
+    const freshMatching = fisherYatesShuffle(matching.filter(x => !usedQuestionTexts.has(x.q)));
+    const seenMatching  = fisherYatesShuffle(matching.filter(x => usedQuestionTexts.has(x.q)));
+    const freshOthers   = fisherYatesShuffle(others.filter(x => !usedQuestionTexts.has(x.q)));
+    const seenOthers    = fisherYatesShuffle(others.filter(x => usedQuestionTexts.has(x.q)));
+
+    rawDeck = [...freshMatching, ...seenMatching, ...freshOthers, ...seenOthers].slice(0, 30);
   }
 
-  // 3. Lấy đủ 30 câu không trùng lặp và xáo trộn vị trí đáp án A/B/C/D chống lặp chuỗi
-  const selectedRaw = orderedPool.slice(0, 30);
-  const deck = [];
+  const finalDeck = [];
   let prevCorrectIndex = -1;
-
-  for (let i = 0; i < selectedRaw.length; i++) {
-    const rawQ = selectedRaw[i];
-    usedQuestionTexts.add(rawQ.q);
-    const randomizedQ = randomizeQuestionOptions(rawQ, prevCorrectIndex);
+  for (let i = 0; i < rawDeck.length; i++) {
+    const item = rawDeck[i];
+    usedQuestionTexts.add(item.q);
+    const randomizedQ = randomizeQuestionOptions(item, prevCorrectIndex);
     prevCorrectIndex = randomizedQ.a;
-    deck.push(randomizedQ);
+    finalDeck.push(randomizedQ);
   }
 
   const resetPlayers = state.players.map(p => ({ ...p, score: 0, pick: null }));
+  btnStart.disabled = false;
 
   await roomRef.update({
-    questions: deck,
+    questions: finalDeck,
     qIndex: 0,
     players: resetPlayers,
     phase: "PLAYING",
@@ -874,7 +860,7 @@ async function revealRound() {
     if (!isHost || !roomRef) return;
 
     const nextIdx = state.qIndex + 1;
-    if (nextIdx >= 30) {
+    if (nextIdx >= state.questions.length) {
       await roomRef.update({ phase: "END" });
     } else {
       const nextPlayers = state.players.map(p => ({ ...p, pick: null }));
@@ -932,7 +918,7 @@ function renderUI() {
   if (state.phase === "PLAYING" || state.phase === "REVEAL") {
     const cur = state.questions[state.qIndex];
     if (!cur) return;
-    progEl.innerText = `Câu ${state.qIndex + 1} / 30 • Chủ đề: ${cur.cat}`;
+    progEl.innerText = `Câu ${state.qIndex + 1} / ${state.questions.length} • Chủ đề: ${cur.cat}`;
     if (state.phase === "PLAYING") renderTimerOnly();
     else document.getElementById("lbl-timer").innerText = "⏱ Hết giờ";
 
@@ -965,10 +951,10 @@ function renderUI() {
     }
   } else if (state.phase === "END") {
     const sorted = [...state.players].sort((a, b) => (b.score || 0) - (a.score || 0));
-    progEl.innerText = "🏁 KẾT THÚC 30 CÂU HỎI";
+    progEl.innerText = `🏁 KẾT THÚC ${state.questions.length} CÂU HỎI`;
     document.getElementById("lbl-timer").innerText = "Hoàn thành!";
     document.getElementById("timer-fill").style.width = "100%";
-    qEl.innerHTML = `🏆 Quán quân: <span style="color:#fbbf24;">${esc(sorted[0]?.name || "")} (${sorted[0]?.score || 0} điểm)</span>! Chọn chủ đề mới ở trên và bấm "Bắt Đầu" để chơi tiếp (đề sẽ tự động tráo mới).`;
+    qEl.innerHTML = `🏆 Quán quân: <span style="color:#fbbf24;">${esc(sorted[0]?.name || "")} (${sorted[0]?.score || 0} điểm)</span>! Chọn chủ đề mới ở trên và bấm "Bắt Đầu" để AI Agent soạn bộ đề mới.`;
     expEl.style.display = "none";
   }
 
